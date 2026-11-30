@@ -92,6 +92,9 @@ body.hko .ko{display:none}
 .ed{display:none;grid-column:2/4;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13.5px;color:var(--mute)}
 body.edit .ed{display:flex}
 .ed span{display:inline-flex;gap:4px;align-items:center}
+.ed.vs{flex-wrap:wrap;gap:6px;margin-top:2px}.ed.vs .vsl{font-weight:600;color:var(--mute);flex-basis:100%}
+.ed.vs button{min-width:0;padding:0 10px;font-size:13px}.ed.vs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ed.vs .vsclip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}.ed.vs .vsclip small{color:var(--mute);font-size:12.5px}.ed.vs button.rec{background:var(--red);border-color:var(--red);color:#fff}
 .ed button{min-width:44px;min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--chip);font-size:14px;font-weight:600}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;z-index:5}
 .bar .now{flex:1;font-size:14px;line-height:1.35;overflow:hidden}
@@ -470,6 +473,7 @@ body.pred .pre{display:block}
     <p class="hint hidden" id="spkHint">멘트마다 아래 화자 버튼을 눌러 지정하세요. 여러 명을 함께 고를 수 있고, 다시 누르면 빠져요. ‘+ 새 화자’로 이름을 추가할 수 있어요.</p>
     <div class="spkbar hidden" id="spkBar" role="group" aria-label="화자별 보기"></div>
     <ol class="lines" id="list"></ol>
+    <input type="file" id="clipIn" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.webm" class="hidden">
     <div class="del hidden" id="offBox"><button class="btn" id="offBtn">오프라인 저장</button><span id="offState"></span></div>
     <div class="del hidden" id="leaveBox"><button class="btn" id="leaveBtn">내 목록에서 빼기</button><span>공유받은 세트예요</span></div>
     <div class="del hidden" id="delBox"><button class="btn" id="delBtn">휴지통으로 이동</button></div>
@@ -551,6 +555,10 @@ function findGaps(db,F,frac,minRun){
   while(f<=last){if(sil[f]){let g=f;while(g<=last&&sil[g])g++;if(g-f>=minRun)gaps.push({a:f,b:g});f=g}else f++}
   return {first,last:last+1,gaps};
 }
+// a line's segment: {s, e} in the full recording, plus optional m (end set by hand), tts (read by machine voice) or
+// clip {path, mime} (the line's own recording, played instead of the slice of the full recording)
+function segCopy(g){const o={s:+g.s||0,e:+g.e||0};if(g.m)o.m=1;if(g.tts)o.tts=1;
+  if(g.clip&&typeof g.clip.path==='string'&&/^[A-Za-z0-9._-]{8,120}$/.test(g.clip.path))o.clip={path:g.clip.path,mime:String(g.clip.mime||'').slice(0,60)};return o}
 // how alike two lines are (letter-pair overlap); a typo fix scores high, a different sentence low
 function similar(x,y){const g=t=>{const c=String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,''),m=new Map();for(let i=0;i<c.length-1;i++){const k=c.slice(i,i+2);m.set(k,(m.get(k)||0)+1)}return[m,Math.max(0,c.length-1)]};
   const [A,na]=g(x),[Bm,nb]=g(y);if(!na||!nb)return String(x).trim().toLowerCase()===String(y).trim().toLowerCase();let hit=0;for(const [k,v] of A)hit+=Math.min(v,Bm.get(k)||0);return 2*hit/(na+nb)>=0.5}
@@ -564,12 +572,12 @@ function reuseSegs(oldItems,oldSegs,newItems,dur){
   const pairs=[];let i=0,j=0;
   while(i<n&&j<m){if(a[i]===b[j]){pairs.push([i,j]);i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
   pairs.push([n,m]);
-  const cp=g=>g.m?{s:+g.s,e:+g.e,m:1}:{s:+g.s,e:+g.e},segs=new Array(m),runs=[];let pi=-1,pj=-1;
+  const cp=segCopy,segs=new Array(m),runs=[];let pi=-1,pj=-1;
   for(const [ci,cj] of pairs){
     const ro=ci-pi-1,rn=cj-pj-1;
     if(rn>0){
       if(ro===rn&&a.slice(pi+1,ci).every((t,k)=>similar(t,b[pj+1+k])))for(let k=0;k<rn;k++)segs[pj+1+k]=cp(oldSegs[pi+1+k]);
-      else runs.push({j:pj+1,k:rn,s:ro?+oldSegs[pi+1].s:(pi>=0?+oldSegs[pi].e:0),e:ro?+oldSegs[ci-1].e:(ci<n?+oldSegs[ci].s:dur)});
+      else runs.push({ro,j:pj+1,k:rn,s:ro?+oldSegs[pi+1].s:(pi>=0?+oldSegs[pi].e:0),e:ro?+oldSegs[ci-1].e:(ci<n?+oldSegs[ci].s:dur)});
     }
     if(ci<n)segs[cj]=cp(oldSegs[ci]);
     pi=ci;pj=cj;
@@ -880,7 +888,7 @@ async function purgeSet(set){
   await load();
 }
 let segT=0,spkT=0;
-const saveSegs=()=>{clearTimeout(segT);segT=setTimeout(()=>S.set&&patchSet(S.set,{segs:S.segs.map(g=>g.m?{s:g.s,e:g.e,m:1}:{s:g.s,e:g.e})}),700)};
+const saveSegs=()=>{clearTimeout(segT);segT=setTimeout(()=>S.set&&patchSet(S.set,{segs:S.segs.map(segCopy)}),700)};
 // a line can have several speakers: in memory always a list; stored as '' (none), 'A' (one) or ['A','B'] (several)
 const spkList=x=>Array.isArray(x)?[...new Set(x.map(v=>String(v||'').trim()).filter(Boolean))]:x?[String(x)]:[];
 const spkOut=a=>a.length===0?'':a.length===1?a[0]:a.slice();
@@ -921,6 +929,8 @@ async function offStore(row,{own,via}={}){
     const b=await r.blob();await oput('aud:'+row.id,new Blob([b],{type:row.audio_mime||b.type||'audio/mpeg'}));size=b.size;
   }
   if(!row.audio_path){await odel('aud:'+row.id);size=0}
+  for(const g of Array.isArray(row.segs)?row.segs:[])if(g&&g.clip&&g.clip.path&&!(await oget('clip:'+g.clip.path))){
+    const r=await fetch(sb.storage.from('audio').getPublicUrl(g.clip.path).data.publicUrl).catch(()=>null);if(r&&r.ok){const b=await r.blob();await oput('clip:'+g.clip.path,b);size+=b.size}}
   OFF.sets[row.id]={row,own:!!(own||(cur&&cur.own)),via:via!==undefined?via:(cur?cur.via:null),size};
 }
 async function offForget(id){delete OFF.sets[id];await odel('aud:'+id)}
@@ -1160,9 +1170,9 @@ async function decode(blob){
 function setAudio(blob){try{if(au.src&&au.src.startsWith('blob:'))URL.revokeObjectURL(au.src)}catch(e){}if(blob){au.src=URL.createObjectURL(blob);au.load()}else au.removeAttribute('src')}
 let openTok=0;
 async function openSet(set){
-  const my=++openTok;stop();S.paused=null;B.kind=kindOf(set);
+  const my=++openTok;stop();S.paused=null;S.clipFor=-1;S.recIdx=-1;B.kind=kindOf(set);
   S.set=set;S.lang=set.lang||'id';S.tts=!!set.tts;S.items=parseScript(set.script,set.mode||'auto',set.fmt===2?'pk':'kp');S.notes=S.items.notes||[];S.cur=-1;S.pk=null;S.dur=set.dur||0;S.filter=null;S.newSpk=-1;
-  S.segs=(set.segs&&set.segs.length===S.items.length)?set.segs.map(g=>g.m?{s:+g.s,e:+g.e,m:1}:{s:+g.s,e:+g.e}):S.items.map(()=>({s:0,e:0}));
+  S.segs=(set.segs&&set.segs.length===S.items.length)?set.segs.map(segCopy):S.items.map(()=>({s:0,e:0}));
   S.spk=(set.spk&&set.spk.length===S.items.length)?set.spk.map(spkList):S.items.map(i=>spkList(i.sp));
   S.pr=(set.pr&&set.pr.length===S.items.length)?set.pr.map(x=>String(x||'')):S.items.map(()=>'');
   setRoute('set='+set.id);
@@ -1186,7 +1196,7 @@ function setupView(){
   $('#sumT').textContent=S.set.title||(S.items.length+'개 멘트');
   $('#sumS').textContent=langName(S.lang)+' · '+S.items.length+'개 멘트 · '+(S.tts?'기계 음성':'녹음 '+fmt(S.dur));
   const mod=canModify(S.set);
-  show('#voiceL',S.tts);show('#edit',!S.tts&&mod);show('#spkEdit',mod);show('#prEdit',mod);
+  show('#voiceL',S.tts||S.segs.some(g=>g.tts));show('#edit',!S.tts&&mod);show('#spkEdit',mod);show('#prEdit',mod);
   if(pressed('#prEdit')&&!mod)$('#prEdit').click();
   if(pressed('#edit')&&(S.tts||!mod))$('#edit').click();
   if(pressed('#spkEdit')&&!mod)$('#spkEdit').click();
@@ -1290,7 +1300,7 @@ async function saveEdit(){
   if(v&&v.vis==='partial'&&!v.users.length){msg('일부 공개는 공유할 사람을 한 명 이상 추가해 주세요.');return}
   const script=$('#script').value,mode=$('#mode').value,changed=script!==set.script||mode!==(set.mode||'auto');
   const old=parseScript(set.script,set.mode||'auto',ordOf(set)),sameLines=items.length===old.length&&items.every((it,i)=>it.t===old[i].t);
-  const newKind=formKind(),moved=newKind!==kindOf(set)||newKind!==(set.kind||'script');
+  let addedTts=0;const newKind=formKind(),moved=newKind!==kindOf(set)||newKind!==(set.kind||'script');
   const d={title:title(),lang:$('#lang').value||'id'};if(!B.remote&&moved)d.kind=newKind;
   if(B.remote&&fid!==undefined&&fid!==(set.folder||null))d.folder_id=fid;
   if(changed){
@@ -1308,7 +1318,7 @@ async function saveEdit(){
       const r=reuseSegs(old,set.segs,items,+set.dur||set.segs[set.segs.length-1].e+1);
       if(r.runs.length){msg('바뀐 줄만 음성을 다시 나누는 중…');await new Promise(r=>setTimeout(r,30));
         let an=null;try{const b=await getAudio(set);if(b)({an}=await decode(b))}catch(e){an=null}
-        for(const run of r.runs)splitRange(an,run.s,run.e,items.slice(run.j,run.j+run.k).map(i=>i.w)).forEach((g,k)=>{r.segs[run.j+k]=g})}
+        for(const run of r.runs)splitRange(an,run.s,run.e,items.slice(run.j,run.j+run.k).map(i=>i.w)).forEach((g,k)=>{if(!run.ro){g.tts=1;addedTts++}r.segs[run.j+k]=g})}
       d.segs=r.segs;
     }
     else if(pickBlob||(changed&&!sameLines)){
@@ -1334,7 +1344,7 @@ async function saveEdit(){
       await load();
     }
     const n=B.all.find(x=>x.id===set.id);
-    EDIT=null;clearForm();msg('');goLib();note('‘'+((n||set).title||'제목 없음')+'’ '+(n&&kindOf(n)!==B.kind?`스크립트를 ${kindOf(n)==='talk'?'회화':'대본'} 탭으로 옮겼어요.`:'세트 설정을 저장했어요.'));
+    EDIT=null;clearForm();msg('');goLib();note('‘'+((n||set).title||'제목 없음')+'’ '+(n&&kindOf(n)!==B.kind?`스크립트를 ${kindOf(n)==='talk'?'회화':'대본'} 탭으로 옮겼어요.`:'세트 설정을 저장했어요.')+(addedTts?` 새로 넣은 멘트 ${addedTts}개는 녹음에 없어서 기계 음성으로 읽어요. 구간 수정에서 그 멘트만 따로 녹음할 수 있어요.`:''));
   }catch(e){
     const c=e&&e.code;
     msg(c==='decode'?'음성 파일을 읽지 못했어요. mp3나 m4a로 다시 시도해 주세요.':c==='too_large'?'음성 파일이 너무 커요. 약 15MB 이하의 mp3·m4a로 줄여 주세요.':c==='unsupported_type'?'이 형식의 음성 파일은 올릴 수 없어요. mp3나 m4a로 바꿔 주세요.':c==='auth'?'로그인이 만료됐어요. 다시 로그인한 뒤 저장해 주세요.':c==='too_big'?'대본이 너무 길어요. 나눠서 올려 주세요.':c==='forbidden'?'이 세트를 올린 사람이나 관리자만 고칠 수 있어요.':c==='upload'?'음성 파일을 올리지 못했어요. 연결을 확인하고 다시 시도해 주세요.':'저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -1343,6 +1353,12 @@ async function saveEdit(){
 }
 
 /* ---------- list render ---------- */
+const srcOf=g=>g&&g.clip?'clip':g&&g.tts?'tts':'rec';
+const tmText=i=>{const g=S.segs[i]||{s:0,e:0},k=srcOf(g);return k==='clip'?'따로 녹음한 소리':k==='tts'?'기계 음성':`${fmt(g.s)} – ${fmt(g.e)} · ${(g.e-g.s).toFixed(1)}초`};
+// 구간 수정: where this line's sound comes from
+function srcCtl(i){const g=S.segs[i],k=srcOf(g),open=k==='clip'||S.clipFor===i;
+  return `<div class="ed vs"><span class="vsl">이 멘트 소리</span>`+[['rec','전체 녹음에서'],['clip','따로 녹음'],['tts','기계 음성']].map(([v,l])=>`<button data-act="src" data-v="${v}" aria-pressed="${v==='clip'?open:k===v&&S.clipFor!==i}">${l}</button>`).join('')+
+    (open?`<span class="vsclip"><button data-act="crec" class="${S.recIdx===i?'rec':''}">${S.recIdx===i?'■ 녹음 멈추기':'🎤 녹음하기'}</button><button data-act="cfile">파일 고르기</button>${g&&g.clip?'<small>녹음이 붙어 있어요</small>':'<small>녹음하거나 파일을 고르면 이 멘트에 붙어요</small>'}</span>`:'')+'</div>'}
 function render(){
   renderSpkBar();
   const sp=speakers();
@@ -1353,9 +1369,9 @@ function render(){
       (S.newSpk===i?`<input data-act="spin" placeholder="화자 이름" maxlength="24" aria-label="새 화자 이름"><button data-act="spok">추가</button>`:`<button data-act="spnew">+ 새 화자</button>`);
     return notesAt(i)+`<li class="ln${i===S.cur?' on':''}${visible(i)?'':' off'}" data-i="${i}">
 <span class="no">${i+1}</span>
-<div>${who.map(n=>`<span class="pill" style="${colorOf(n)}">${esc(n)}</span>`).join('')}<div class="tx">${esc(it.t)}</div><div class="pr">${esc(prOf(i))}</div>${it.ko?`<div class="ko">${esc(it.ko)}</div>`:''}${S.tts?'':`<div class="tm">${fmt(g.s)} – ${fmt(g.e)} · ${(g.e-g.s).toFixed(1)}초</div>`}</div>
+<div>${who.map(n=>`<span class="pill" style="${colorOf(n)}">${esc(n)}</span>`).join('')}<div class="tx">${esc(it.t)}</div><div class="pr">${esc(prOf(i))}</div>${it.ko?`<div class="ko">${esc(it.ko)}</div>`:''}${S.tts?'':`<div class="tm">${tmText(i)}</div>`}</div>
 <button class="pl" data-act="play" aria-label="${i+1}번 멘트 듣기"><svg viewBox="0 0 24 24" fill="currentColor">${S.playing&&i===S.cur?PAUSE:PLAY}</svg></button>
-<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>
+<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>${S.tts||!B.remote?'':srcCtl(i)}
 <div class="spe">${chips}</div>
 <div class="pre"><input data-act="pr" data-i="${i}" value="${esc(prOf(i))}" aria-label="${i+1}번 멘트 한글 발음"></div>
 </li>`}).join('')+notesAt(S.items.length);
@@ -1364,7 +1380,7 @@ function render(){
 function mark(){
   for(const li of list.querySelectorAll('.ln')){const i=+li.dataset.i,on=i===S.cur;li.classList.toggle('on',on);
     const b=li.querySelector('.pl svg');if(b)b.innerHTML=on&&S.playing?PAUSE:PLAY;
-    const g=S.segs[i],tm=li.querySelector('.tm');if(tm)tm.textContent=`${fmt(g.s)} – ${fmt(g.e)} · ${(g.e-g.s).toFixed(1)}초`}
+    const tm=li.querySelector('.tm');if(tm)tm.textContent=tmText(i)}
   const it=S.items[S.cur];
   $('#nowT').textContent=it?(S.cur+1)+'. '+(S.spk[S.cur].length?S.spk[S.cur].join(', ')+': ':'')+it.t:'멘트를 눌러 들어 보세요';
   const rep=+$('#rep').value;
@@ -1388,7 +1404,7 @@ function loadVoices(){
   if(keep&&voices[+keep])sel.value=keep;
 }
 if(SY){loadVoices();try{SY.addEventListener('voiceschanged',loadVoices)}catch(e){SY.onvoiceschanged=loadVoices}}
-function stop(){S.tok++;if(SY)try{SY.cancel()}catch(e){}clearTimeout(S.timer);clearTimeout(stopT);cancelAnimationFrame(raf);try{au.pause()}catch(e){}S.playing=false;S.resting=false;S.temp=false}
+function stop(){S.tok++;if(SY)try{SY.cancel()}catch(e){}clearTimeout(S.timer);clearTimeout(stopT);cancelAnimationFrame(raf);try{au.pause()}catch(e){}try{clipAu.pause()}catch(e){}S.playing=false;S.resting=false;S.temp=false}
 function startSeg(s,e){
   if(!au.getAttribute('src'))return;
   S.stopAt=e;S.resting=false;S.t0=performance.now();
@@ -1431,7 +1447,7 @@ function playEnd(i){
   const e=Math.min(g.e,(f+1)*h+0.12);
   return e>g.s+0.2?e:g.e;
 }
-function playCur(){if(S.tts){speak();return}const n=S.segs[S.cur];startSeg(n.s,playEnd(S.cur))}
+function playCur(){const n=S.segs[S.cur];if(S.tts||n&&n.tts){speak();return}if(n&&n.clip){playClip(n.clip);return}startSeg(n.s,playEnd(S.cur))}
 function tick(){cancelAnimationFrame(raf);const f=()=>{if(!S.playing)return;if(au.currentTime>=S.stopAt-0.01){segEnd();return}draw();raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
 au.addEventListener('timeupdate',()=>{if(!S.tts&&S.playing&&!S.resting&&au.currentTime>=S.stopAt-0.01)segEnd()});
 au.addEventListener('ended',()=>{if(!S.tts&&S.playing&&!S.resting)segEnd()});
@@ -1460,7 +1476,7 @@ function pausePlay(){
   let p=null;
   if(!S.temp&&S.cur>=0){
     if(S.resting)p={cur:S.cur,left:S.left,after:S.after};
-    else if(!S.tts&&au.currentTime<S.stopAt-0.05)p={cur:S.cur,left:S.left,t:au.currentTime,end:S.stopAt,ran:performance.now()-S.t0};
+    else if(!S.tts&&srcOf(S.segs[S.cur])==='rec'&&au.currentTime<S.stopAt-0.05)p={cur:S.cur,left:S.left,t:au.currentTime,end:S.stopAt,ran:performance.now()-S.t0};
     else p={cur:S.cur,left:S.left};
   }
   stop();S.paused=p;mark();draw();
@@ -1471,6 +1487,35 @@ function resume(){
   if(p.t!==undefined){startSeg(p.t,p.end);S.t0=performance.now()-p.ran;return}
   playCur();
 }
+// a line's own recording: record in the browser or pick a file; uploaded like any recording, kept in segs[i].clip
+let lineRec=null;
+async function recLine(i){
+  if(lineRec){try{lineRec.stop()}catch(e){}return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){note('이 브라우저에서는 녹음할 수 없어요. ‘파일 고르기’로 녹음 파일을 올려 주세요.');return}
+  stop();let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){note('마이크를 쓸 수 없어요. 브라우저의 사이트 권한에서 마이크를 허용해 주세요.');return}
+  const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  let mr;try{mr=new MediaRecorder(st,mt?{mimeType:mt}:undefined)}catch(e){st.getTracks().forEach(t=>t.stop());note('녹음을 시작하지 못했어요.');return}
+  const parts=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  const cap=setTimeout(()=>{try{mr.stop()}catch(e){}},60000);
+  mr.onstop=async()=>{clearTimeout(cap);st.getTracks().forEach(t=>t.stop());lineRec=null;S.recIdx=-1;render();mark();
+    const type=String(mr.mimeType||mt||'audio/webm').split(';')[0],blob=new Blob(parts,{type});
+    if(blob.size<800){note('녹음된 소리가 없어요. 다시 해 주세요.');return}
+    await attachClip(i,new File([blob],'line.'+(/mp4|m4a|aac/.test(type)?'m4a':'webm'),{type}))};
+  lineRec=mr;S.recIdx=i;mr.start();render();mark();note('녹음 중이에요. 다 말하면 ‘녹음 멈추기’를 눌러 주세요.')}
+async function attachClip(i,file){
+  const g=S.segs[i],set=S.set;if(!g||!set)return;note('이 멘트의 녹음을 올리는 중…');
+  try{const a=await uploadAudio(file);if(S.set!==set)return;delete g.tts;g.clip={path:a.path,mime:a.mime};S.clipFor=-1;saveSegs();render();mark();note('이 멘트에 녹음을 붙였어요. ▶로 들어 보세요.')}
+  catch(e){note(e&&e.code==='too_large'?'파일이 너무 커요.':'녹음을 올리지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.')}}
+$('#clipIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&S.clipFileFor>=0)attachClip(S.clipFileFor,f)};
+// play a line's own clip (from this device's offline copy when there is one); falls back to the machine voice
+const clipAu=new Audio();clipAu.preload='auto';const clipUrls=new Map();
+async function clipUrl(c){if(clipUrls.has(c.path))return clipUrls.get(c.path);let b=await oget('clip:'+c.path);
+  if(!b){if(!sb)throw new Error('offline');const r=await fetch(sb.storage.from('audio').getPublicUrl(c.path).data.publicUrl);if(!r.ok)throw new Error('missing');b=await r.blob()}
+  const u=URL.createObjectURL(b);clipUrls.set(c.path,u);return u}
+function playClip(c){const tok=++S.tok;S.resting=false;S.t0=performance.now();S.playing=true;mark();
+  clipUrl(c).then(u=>{if(tok!==S.tok||!S.playing)return;clipAu.src=u;clipAu.playbackRate=+$('#speed').value||1;try{clipAu.preservesPitch=true}catch(x){}
+    clipAu.onended=()=>{if(tok===S.tok&&S.playing&&!S.resting)segEnd()};const p=clipAu.play();if(p&&p.catch)p.catch(()=>{stop();mark()})})
+  .catch(()=>{if(tok===S.tok&&S.playing)speak()})}
 const ready=()=>S.items.length&&(S.tts||S.pk);
 function playLine(i){if(i<0)return;stop();S.paused=null;S.cur=i;const rep=+$('#rep').value;S.left=rep||1;playCur()}
 function playRange(i,s,e){stop();S.paused=null;S.cur=i;S.temp=true;startSeg(s,e)}
@@ -1513,6 +1558,11 @@ list.addEventListener('click',ev=>{
     S.newSpk=-1;saveSpk();render();mark();draw();return}
   if(act==='spnew'){S.newSpk=i;render();mark();return}
   if(act==='spok'){addSpeaker(i);return}
+  if(act==='src'){const g=S.segs[i],v=b.dataset.v;stop();
+    if(v==='rec'){delete g.tts;delete g.clip;S.clipFor=-1}else if(v==='tts'){g.tts=1;delete g.clip;S.clipFor=-1}else S.clipFor=g.clip?-1:i;
+    if(v!=='clip')saveSegs();show('#voiceL',S.tts||S.segs.some(x=>x.tts));render();mark();return}
+  if(act==='crec'){recLine(i);return}
+  if(act==='cfile'){S.clipFileFor=i;$('#clipIn').click();return}
   if(act&&act!=='play'){
     if(!S.pk)return;
     const st=+$('#step').value,g=S.segs[i],prev=S.segs[i-1],nx=S.segs[i+1];
@@ -1631,7 +1681,7 @@ $('#bkIn').onchange=async e=>{
     if(s.kind==='talk')data.kind='talk';
     data.lang=typeof s.lang==='string'&&/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(s.lang)?s.lang:'id';
     if(B.remote)data.visibility=s.visibility==='private'||s.visibility==='partial'?'private':'public';
-    const segs=arr(s.segs,g=>({s:+g.s||0,e:+g.e||0}));if(segs)data.segs=segs;
+    const segs=arr(s.segs,segCopy);if(segs)data.segs=segs;
     const spk=arr(s.spk,x=>Array.isArray(x)?spkOut(spkList(x.map(y=>str(y,24))).slice(0,8)):str(x,24));if(spk)data.spk=spk;
     const pr=arr(s.pr,x=>str(x,400));if(pr)data.pr=pr;
     if(+s.dur)data.dur=+s.dur;if(s.name)data.name=str(s.name,120);

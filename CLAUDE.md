@@ -101,6 +101,10 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   구간 수정 carries `m:1` and is played exactly. Boundaries are shared while editing: moving a line's end sets the next
   line's start to the same time, and moving a line's start sets the previous line's end (marked `m:1`).
   `playRange` (구간 수정 previews) plays the saved values exactly.
+- Per-line sound (recorded sets): `segs[i]` may carry `tts:1` (machine voice) or `clip:{path,mime}` (that line's own
+  recording, uploaded to the `audio` bucket like any recording, played with a separate Audio element; kept offline as
+  `clip:<path>`). `segCopy` keeps these keys everywhere segs are copied. Lines inserted into a recorded script get
+  `tts:1` by default. Chosen in 구간 수정 ("이 멘트 소리").
 - Pause (`pausePlay`) keeps `S.paused` (line, rep count, audio position or the pending follow-along step); the play
   button resumes from there (`resume`). Tapping a line, prev/next or opening a set starts fresh.
 - Keep user-facing text in plain, friendly Korean (해요체), matching the existing copy.
