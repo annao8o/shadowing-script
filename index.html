@@ -451,6 +451,7 @@ body.pred .pre{display:block}
     <div class="wave" id="wave"><canvas id="cv" class="hidden" aria-hidden="true"></canvas><div class="empty" id="wEmpty" role="status"></div></div>
     <div class="opts">
       <label id="voiceL" class="hidden">음성 <select id="voice" style="max-width:220px"></select></label>
+      <p class="hint hidden" id="voiceHint" style="flex-basis:100%;margin:0"></p>
       <label>속도 <select id="speed"><option value="0.6">0.6×</option><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option></select></label>
       <label>반복 <select id="rep"><option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="5">5번</option><option value="0">계속</option></select></label>
       <label>따라 말할 쉼 <select id="gap"><option value="0">없음</option><option value="0.5">짧게</option><option value="1">문장 길이만큼</option><option value="1.5">넉넉히</option></select></label>
@@ -989,7 +990,7 @@ function renderAsk(fresh){const all=askHist();if(fresh)askOpen=false;const h=ask
     `<button class="say" data-say="${i}" aria-label="${esc(x.t)} 듣기"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">${PLAY}</svg></button></li>`).join('')}
 function sayText(text,lang){if(!SY){$('#askMsg').textContent='이 브라우저는 소리 내어 읽기를 지원하지 않아요.';return}
   stop();try{SY.cancel()}catch(e){}const ut=new SpeechSynthesisUtterance(text);ut.lang=langTts(lang);
-  const pre=ut.lang.split('-')[0].toLowerCase(),v=SY.getVoices().find(v=>String(v.lang||'').replace('_','-').toLowerCase().split('-')[0]===pre);if(v)ut.voice=v;
+  const all=SY.getVoices(),v=all.find(x=>langBase(x.lang)===langBase(ut.lang));if(v)ut.voice=v;else if(all.length)$('#askMsg').textContent=NOVOICE(lang);
   ut.rate=+(($('#speed')||{}).value||1);SY.speak(ut)}
 const ASK_ERR={not_configured:'아직 번역 설정이 안 돼 있어요. 사이트 주인이 DeepL 키를 넣으면 쓸 수 있어요.',too_many:'오늘 쓸 수 있는 만큼 다 썼어요. 내일 다시 써 주세요.',too_many_guest:'오늘 쓸 수 있는 만큼 다 썼어요. 로그인하면 더 쓸 수 있어요.',busy:'오늘은 로그인하지 않은 사람이 쓸 수 있는 번역을 다 썼어요. 로그인하면 계속 쓸 수 있어요.',deepl_quota:'이번 달 DeepL 무료 번역 한도를 다 썼어요. 다음 달에 다시 쓸 수 있어요.',bad_key:'번역 키가 맞지 않아요. 사이트 주인에게 알려 주세요.',bad_text:'300자 이내로 적어 주세요.',bad_lang:'이 언어로는 바꿀 수 없어요.'};
 async function askGo(){micStop();
@@ -1375,9 +1376,13 @@ function mark(){
 addEventListener('scroll',()=>{const t=$('.opts.tgs');if(t)t.classList.toggle('stuck',!$('#practice').classList.contains('hidden')&&t.getBoundingClientRect().top<=0.5&&scrollY>0)},{passive:true});
 
 /* ---------- playback ---------- */
+// Android reports some languages with old codes (Indonesian 'in', Hebrew 'iw', Filipino 'fil'/'tl'), so compare base codes
+const langBase=c=>{const b=String(c||'').replace('_','-').toLowerCase().split('-')[0];return({in:'id',iw:'he',ji:'yi',fil:'tl',zsm:'ms'})[b]||b};
+const NOVOICE=l=>`이 기기에서 ${langName(l)} 목소리를 찾지 못했어요. 갤럭시는 설정 → 일반 → 텍스트 음성 변환(TTS)에서 기본 엔진을 ‘Google 음성 인식 및 합성’으로 바꾸고, 그 엔진의 음성 데이터에서 ${langName(l)}를 설치한 뒤 브라우저를 완전히 껐다 켜 주세요.`;
 function loadVoices(){
-  if(!SY)return;const pre=langTts(S.lang).split('-')[0].toLowerCase();
-  voices=SY.getVoices().filter(v=>{const p=String(v.lang||'').replace('_','-').toLowerCase().split('-')[0];return p===pre||(pre==='fil'&&p==='tl')});
+  if(!SY)return;const pre=langBase(langTts(S.lang)),all=SY.getVoices();
+  voices=all.filter(v=>langBase(v.lang)===pre);
+  show('#voiceHint',!!S.tts&&all.length>0&&!voices.length);if(!voices.length)$('#voiceHint').textContent=NOVOICE(S.lang);
   const sel=$('#voice'),keep=pref.get('voice.'+(S.lang||'id'),'');
   sel.innerHTML=voices.length?voices.map((v,i)=>`<option value="${i}">${esc(v.name.replace(/\s*\(.*\)/,''))}</option>`).join(''):'<option value="">기본 음성</option>';
   if(keep&&voices[+keep])sel.value=keep;
