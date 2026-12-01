@@ -47,6 +47,11 @@ create function extensions.http(r extensions.http_request) returns extensions.ht
 declare auth text := (r.headers[1]).value;
 begin
   insert into extensions.http_log values (r.uri, auth, r.content);
+  if r.uri like 'https://api.elevenlabs.io/%' then
+    if auth like '%bad%' then return row(401, 'application/json', null, '{"detail":{"status":"invalid_api_key"}}')::extensions.http_response; end if;
+    if auth like '%quota%' then return row(401, 'application/json', null, '{"detail":{"status":"quota_exceeded"}}')::extensions.http_response; end if;
+    return row(200, 'application/json', null, jsonb_build_object('audio_base64', encode(convert_to(r.content::jsonb->>'text', 'UTF8'), 'base64'), 'alignment', null)::text)::extensions.http_response;
+  end if;
   if auth like '%bad%' then return row(403, 'application/json', null, '{}')::extensions.http_response; end if;
   if auth like '%quota%' then return row(456, 'application/json', null, '{}')::extensions.http_response; end if;
   return row(200, 'application/json', null, jsonb_build_object('translations', jsonb_build_array(jsonb_build_object('text',
@@ -256,6 +261,33 @@ check((await tr(ja.token, '안녕')).error === 'bad_key', 'a wrong key is report
 await db.exec("reset role; update settings set deepl_key = 'quota-key:fx' where id = 1; set role anon");
 check((await tr(ja.token, '안녕')).error === 'deepl_quota', 'DeepL monthly limit is reported');
 await db.exec("reset role; update settings set deepl_key = null where id = 1; set role anon");
+
+console.log('AI voice (ElevenLabs)');
+const ai = (tok, text, voice, lang) => one('select tts_ai($1,$2,$3,$4)', [tok, text, voice ?? 0, lang ?? 'id']);
+check((await ai(null, 'Halo')).error === 'auth' && (await ai('stale', 'Halo')).error === 'auth', 'signed-in people only');
+check((await ai(ja.token, 'Halo')).error === 'not_configured', 'off until the owner adds an ElevenLabs key');
+await db.exec("reset role; update settings set eleven_key = 'el-test-key' where id = 1; set role anon");
+const a1 = await ai(ja.token, ' Selamat pagi ');
+check(a1.ok && Buffer.from(a1.audio, 'base64').toString() === 'Selamat pagi' && a1.mime === 'audio/mpeg', 'returns the line read aloud as base64 mp3');
+await db.exec('reset role');
+let ec = (await db.query("select uri, auth, body from extensions.http_log where uri like '%elevenlabs%' order by ctid desc limit 1")).rows[0];
+await db.exec('set role anon');
+check(ec.uri.includes('/text-to-speech/EXAVITQu4vr4xnSDxMaL/with-timestamps') && ec.auth === 'el-test-key' && JSON.parse(ec.body).model_id === 'eleven_flash_v2_5' && JSON.parse(ec.body).language_code === 'id', 'default voice, model and language; key goes in the header');
+await ai(ja.token, 'x', 3, 'ms');
+await db.exec('reset role');
+ec = (await db.query("select uri, body from extensions.http_log where uri like '%elevenlabs%' order by ctid desc limit 1")).rows[0];
+await db.exec('set role anon');
+check(ec.uri.includes('/CwhRBWXzGAHq8TQ4Fs17/') && JSON.parse(ec.body).language_code === 'ms', 'voice numbers wrap around the voice list; language passes through');
+check((await ai(ja.token, '')).error === 'bad_text' && (await ai(ja.token, 'a'.repeat(301))).error === 'bad_text', 'empty or over 300 characters refused');
+check(!JSON.stringify(await ai(ja.token, 'kunci?')).includes('el-test-key'), 'the key never comes back');
+check(typeof (await q('select eleven_key from settings')) === 'string' && typeof (await q('select * from tts_uses')) === 'string', 'key and usage log not readable directly');
+for (let i = 0; i < 13; i++) await ai(bu.token, 'b'.repeat(300));
+check((await ai(bu.token, 'c'.repeat(300))).error === 'too_many' && (await ai(ja.token, 'c')).ok, 'daily limit per person (4000 characters)');
+await db.exec("reset role; update settings set eleven_key = 'bad-key' where id = 1; set role anon");
+check((await ai(ja.token, 'Halo')).error === 'bad_key', 'a wrong key is reported');
+await db.exec("reset role; update settings set eleven_key = 'quota-key' where id = 1; set role anon");
+check((await ai(ja.token, 'Halo')).error === 'ai_quota', 'ElevenLabs credits running out is reported');
+await db.exec("reset role; update settings set eleven_key = null where id = 1; set role anon");
 
 console.log('대본 / 회화 (kind)');
 const kindOf = async (id, tok = ja.token) => (await one('select list_sets($1)', [tok])).find((r) => r.id === id).kind;

@@ -136,7 +136,7 @@ main.wrap{padding-top:10px}
 .askres .adel:hover,.askres .cp:hover{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
 body.offline #askBox{display:none!important}
 .offrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
-body.offline #inboxBtn,body.offline #meBtn,body.offline #meIcon,body.offline #trBtn,body.offline #guestNote,body.offline #guestHint,body.offline #leaveBox,body.offline #fLeaveRow,body.offline .gear{display:none!important}
+body.offline #inboxBtn,body.offline #meBtn,body.offline #meIcon,body.offline #trBtn,body.offline #guestNote,body.offline #guestHint,body.offline #leaveBox,body.offline #fLeaveRow,body.offline #aiBtn,body.offline #aiGo,body.offline .gear{display:none!important}
 .note{margin:16px 0 0;padding:10px 14px;border-radius:12px;background:var(--rose);font-size:14px;position:sticky;top:8px;z-index:6;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .sets{list-style:none;margin:12px 0 24px;padding:0;display:grid;gap:8px}
 .set{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;width:100%;text-align:start}
@@ -447,6 +447,7 @@ body.pred .pre{display:block}
     </div>
     <div class="row">
       <button class="btn main" id="go">멘트별로 자동 분할 후 저장</button>
+      <button class="btn hidden" id="aiGo">✨ AI 음성으로 저장</button>
       <button class="btn" id="ttsGo">음성 파일 없이 기계 음성으로 저장</button>
       <button class="btn" id="cancel">취소</button>
     </div>
@@ -476,6 +477,7 @@ body.pred .pre{display:block}
       <button class="tg" id="edit" aria-pressed="false">구간 수정</button>
       <button class="tg hidden" id="spkEdit" aria-pressed="false">화자 지정</button>
       <button class="tg hidden" id="prEdit" aria-pressed="false">발음 수정</button>
+      <button class="tg hidden" id="aiBtn">✨ AI 음성 만들기</button>
     </div>
     <p class="hint hidden" id="editHint">시작·끝을 조정하면 바뀐 부분을 바로 들려주고 자동 저장합니다. 조정 단위 <select id="step" style="min-height:36px;font-size:14px"><option value="0.1">0.1초</option><option value="0.5">0.5초</option></select></p>
     <p class="hint hidden" id="prHint">한글 발음은 자동으로 만들어져요. 어색한 줄은 고쳐 쓰면 저장되고, 비우면 자동 발음으로 돌아가요.</p>
@@ -566,7 +568,7 @@ function findGaps(db,F,frac,minRun){
 // a line's segment: {s, e} in the full recording, plus optional m (end set by hand), tts (read by machine voice) or
 // clip {path, mime} (the line's own recording, played instead of the slice of the full recording)
 function segCopy(g){const o={s:+g.s||0,e:+g.e||0};if(g.m)o.m=1;if(g.tts)o.tts=1;
-  if(g.clip&&typeof g.clip.path==='string'&&/^[A-Za-z0-9._-]{8,120}$/.test(g.clip.path))o.clip={path:g.clip.path,mime:String(g.clip.mime||'').slice(0,60)};return o}
+  if(g.clip&&typeof g.clip.path==='string'&&/^[A-Za-z0-9._-]{8,120}$/.test(g.clip.path))o.clip={path:g.clip.path,mime:String(g.clip.mime||'').slice(0,60)};if(o.clip&&g.clip.ai)o.clip.ai=1;return o}
 // how alike two lines are (letter-pair overlap); a typo fix scores high, a different sentence low
 function similar(x,y){const g=t=>{const c=String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,''),m=new Map();for(let i=0;i<c.length-1;i++){const k=c.slice(i,i+2);m.set(k,(m.get(k)||0)+1)}return[m,Math.max(0,c.length-1)]};
   const [A,na]=g(x),[Bm,nb]=g(y);if(!na||!nb)return String(x).trim().toLowerCase()===String(y).trim().toLowerCase();let hit=0;for(const [k,v] of A)hit+=Math.min(v,Bm.get(k)||0);return 2*hit/(na+nb)>=0.5}
@@ -1202,9 +1204,9 @@ async function openSet(set){
 function setupView(){
   const hasKo=S.items.some(i=>i.ko);show('#hideKo',hasKo);
   $('#sumT').textContent=S.set.title||(S.items.length+'개 멘트');
-  $('#sumS').textContent=langName(S.lang)+' · '+S.items.length+'개 멘트 · '+(S.tts?'기계 음성':'녹음 '+fmt(S.dur));
+  $('#sumS').textContent=langName(S.lang)+' · '+S.items.length+'개 멘트 · '+(S.tts?(S.segs.length&&S.segs.every(g=>g.clip)?'AI 음성':'기계 음성'):'녹음 '+fmt(S.dur));
   const mod=canModify(S.set);
-  show('#voiceL',S.tts||S.segs.some(g=>g.tts));show('#edit',!S.tts&&mod);show('#spkEdit',mod);show('#prEdit',mod);
+  voiceUI();show('#edit',!S.tts&&mod);show('#spkEdit',mod);show('#prEdit',mod);
   if(pressed('#prEdit')&&!mod)$('#prEdit').click();
   if(pressed('#edit')&&(S.tts||!mod))$('#edit').click();
   if(pressed('#spkEdit')&&!mod)$('#spkEdit').click();
@@ -1251,7 +1253,7 @@ function clearForm(){$('#title').value='';$('#script').value='';$('#mode').value
 function formMode(edit){
   show('#edDel',edit&&!B.offline);edDelReset();
   $('#setupH').textContent=edit?'세트 설정':'새 대본 추가';
-  $('#go').textContent=edit?'저장':'멘트별로 자동 분할 후 저장';show('#ttsGo',!edit);
+  $('#go').textContent=edit?'저장':'멘트별로 자동 분할 후 저장';show('#ttsGo',!edit);show('#aiGo',!edit&&B.remote&&!!B.session&&!B.offline);
   show('#audNow',edit);show('#toTtsL',edit&&!EDIT.tts);
   if(edit)$('#audNow').textContent=EDIT.tts?'지금은 기계 음성 세트예요. 녹음 파일을 고르면 녹음으로 바뀌어요.':'지금 녹음: '+(EDIT.name||'음성 파일')+' ('+fmt(EDIT.dur)+'). 새 파일을 고르면 바뀌고, 멘트 구간은 새로 나눠요.';
 }
@@ -1272,10 +1274,10 @@ const ordOf=set=>set&&set.fmt!==2?'kp':'pk';
 function formItems(){const items=parseScript($('#script').value,$('#mode').value,ordOf(EDIT));if(!items.length){msg('대본을 먼저 넣어 주세요.');return null}return items}
 function title(){return $('#title').value.trim()||(parseScript($('#script').value,'line')[0]||{t:'새 대본'}).t.slice(0,40)}
 async function saveForm(tts){
-  const items=formItems();if(!items)return;
+  const items=formItems();if(!items)return;const ai=tts==='ai';
   if(!tts&&!pickBlob){msg('대본 전체를 녹음한 음성 파일을 선택하거나, ‘기계 음성으로 저장’을 눌러 주세요.');return}
-  if(tts&&!SY){msg('이 브라우저는 기계 음성을 지원하지 않아요.');return}
-  $('#go').disabled=$('#ttsGo').disabled=true;
+  if(tts&&!ai&&!SY){msg('이 브라우저는 기계 음성을 지원하지 않아요.');return}
+  $('#go').disabled=$('#ttsGo').disabled=$('#aiGo').disabled=true;
   try{
     const data={fmt:2,title:title(),script:$('#script').value,mode:$('#mode').value,tts:!!tts,spk:items.map(i=>i.sp||''),lang:$('#lang').value||'id',kind:formKind()};
     if(B.remote)data.space_id=B.space;
@@ -1293,12 +1295,13 @@ async function saveForm(tts){
     if(fid){const {error}=await sb.rpc('update_set',{p_id:set.id,p_token:B.session,p:{folder_id:fid},p_admin:null});
       if(error)note('스크립트는 저장했지만 폴더에 넣지 못했어요. 톱니바퀴에서 폴더를 다시 골라 주세요.');else{await reloadLib();set=B.all.find(x=>x.id===set.id)||set}}
     msg('');$('#title').value='';$('#script').value='';pickBlob=null;$('#fname').textContent='선택된 파일 없음';$('#audIn').value='';
-    openSet(set);
+    await openSet(set);
+    if(ai)aiFill(set);
   }catch(e){
     const c=e&&e.code;
     msg(c==='decode'?'이 음성 파일을 읽지 못했어요. mp3나 m4a로 다시 시도해 주세요.':c==='too_large'?'음성 파일이 너무 커요. 약 15MB 이하의 mp3·m4a로 줄여 주세요.':c==='doc_full'?'내 세트 저장 공간이 가득 찼어요. 쓰지 않는 내 세트를 삭제해 주세요.':c==='quota_or_state'||c==='quota_exceeded'?'저장 공간이 가득 찼어요. 쓰지 않는 세트를 삭제해 주세요.':c==='unsupported_type'?'이 형식의 음성 파일은 올릴 수 없어요. mp3나 m4a로 바꿔 주세요.':c==='auth'?'로그인이 만료됐어요. 다시 로그인한 뒤 올려 주세요.':c==='too_big'?'대본이 너무 길어요. 나눠서 올려 주세요.':c==='upload'?'음성 파일을 올리지 못했어요. 연결을 확인하고 다시 시도해 주세요.':'저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
   }
-  $('#go').disabled=$('#ttsGo').disabled=false;
+  $('#go').disabled=$('#ttsGo').disabled=$('#aiGo').disabled=false;
 }
 
 async function saveEdit(){
@@ -1309,7 +1312,7 @@ async function saveEdit(){
   if(v&&v.vis==='partial'&&!v.users.length){msg('일부 공개는 공유할 사람을 한 명 이상 추가해 주세요.');return}
   const script=$('#script').value,mode=$('#mode').value,changed=script!==set.script||mode!==(set.mode||'auto');
   const old=parseScript(set.script,set.mode||'auto',ordOf(set)),sameLines=items.length===old.length&&items.every((it,i)=>it.t===old[i].t);
-  let addedTts=0;const newKind=formKind(),moved=newKind!==kindOf(set)||newKind!==(set.kind||'script');
+  let addedTts=0;const usedAi=B.remote&&!!B.session&&Array.isArray(set.segs)&&set.segs.some(g=>g&&g.clip&&g.clip.ai);const newKind=formKind(),moved=newKind!==kindOf(set)||newKind!==(set.kind||'script');
   const d={title:title(),lang:$('#lang').value||'id'};if(!B.remote&&moved)d.kind=newKind;
   if(B.remote&&fid!==undefined&&fid!==(set.folder||null))d.folder_id=fid;
   if(changed){
@@ -1321,7 +1324,11 @@ async function saveEdit(){
   $('#go').disabled=true;
   try{
     let blob=null;
-    if(toTts){if(!set.tts)Object.assign(d,{tts:true,segs:[],dur:null,name:''})}
+    if(toTts){if(!set.tts)Object.assign(d,{tts:true,segs:[],dur:null,name:''});
+      else if(changed&&!sameLines&&Array.isArray(set.segs)&&set.segs.length===old.length&&set.segs.some(g=>g&&g.clip)){
+        // machine/AI voice set: lines keep their own sound by text; new lines get none yet
+        const pool=new Map();old.forEach((it,i)=>{const a=pool.get(it.t)||[];a.push(set.segs[i]);pool.set(it.t,a)});
+        d.segs=items.map(it=>{const a=pool.get(it.t);return a&&a.length?segCopy(a.shift()):{s:0,e:0}})}}
     else if(changed&&!sameLines&&!pickBlob&&Array.isArray(set.segs)&&old.length&&set.segs.length===old.length){
       // only the changed part of the script gets new segments; untouched lines (and hand fixes) keep theirs
       const r=reuseSegs(old,set.segs,items,+set.dur||set.segs[set.segs.length-1].e+1);
@@ -1353,6 +1360,7 @@ async function saveEdit(){
       await load();
     }
     const n=B.all.find(x=>x.id===set.id);
+    if(usedAi&&n){addedTts=0;setTimeout(()=>aiFill(n),0)}
     EDIT=null;clearForm();msg('');goLib();note('‘'+((n||set).title||'제목 없음')+'’ '+(n&&kindOf(n)!==B.kind?`스크립트를 ${kindOf(n)==='talk'?'회화':'대본'} 탭으로 옮겼어요.`:'세트 설정을 저장했어요.')+(addedTts?` 새로 넣은 멘트 ${addedTts}개는 녹음에 없어서 기계 음성으로 읽어요. 구간 수정에서 그 멘트만 따로 녹음할 수 있어요.`:''));
   }catch(e){
     const c=e&&e.code;
@@ -1362,11 +1370,11 @@ async function saveEdit(){
 }
 
 /* ---------- list render ---------- */
-const srcOf=g=>g&&g.clip?'clip':g&&g.tts?'tts':'rec';
-const tmText=i=>{const g=S.segs[i]||{s:0,e:0},k=srcOf(g);return k==='clip'?'따로 녹음한 소리':k==='tts'?'기계 음성':`${fmt(g.s)} – ${fmt(g.e)} · ${(g.e-g.s).toFixed(1)}초`};
+const srcOf=g=>g&&g.clip?(g.clip.ai?'ai':'clip'):g&&g.tts?'tts':'rec';
+const tmText=i=>{const g=S.segs[i]||{s:0,e:0},k=srcOf(g);return k==='clip'?'따로 녹음한 소리':k==='ai'?'AI 음성':k==='tts'?'기계 음성':`${fmt(g.s)} – ${fmt(g.e)} · ${(g.e-g.s).toFixed(1)}초`};
 // 구간 수정: where this line's sound comes from
 function srcCtl(i){const g=S.segs[i],k=srcOf(g),open=k==='clip'||S.clipFor===i;
-  return `<div class="ed vs"><span class="vsl">이 멘트 소리</span>`+[['rec','전체 녹음에서'],['clip','따로 녹음'],['tts','기계 음성']].map(([v,l])=>`<button data-act="src" data-v="${v}" aria-pressed="${v==='clip'?open:k===v&&S.clipFor!==i}">${l}</button>`).join('')+
+  return `<div class="ed vs"><span class="vsl">이 멘트 소리</span>`+[['rec','전체 녹음에서'],...(B.session&&!B.offline?[['ai','AI 음성']]:[]),['clip','따로 녹음'],['tts','기계 음성']].map(([v,l])=>`<button data-act="src" data-v="${v}" aria-pressed="${v==='clip'?open:k===v&&S.clipFor!==i}"${v==='ai'&&aiBusy?' disabled':''}>${v==='ai'&&aiNow===i?'만드는 중…':v==='ai'&&k==='ai'?'AI 음성 ↻':l}</button>`).join('')+
     (open?`<span class="vsclip"><button data-act="crec" class="${S.recIdx===i?'rec':''}">${S.recIdx===i?'■ 녹음 멈추기':'🎤 녹음하기'}</button><button data-act="cfile">파일 고르기</button>${g&&g.clip?'<small>녹음이 붙어 있어요</small>':'<small>녹음하거나 파일을 고르면 이 멘트에 붙어요</small>'}</span>`:'')+'</div>'}
 function render(){
   renderSpkBar();
@@ -1456,7 +1464,7 @@ function playEnd(i){
   const e=Math.min(g.e,(f+1)*h+0.12);
   return e>g.s+0.2?e:g.e;
 }
-function playCur(){const n=S.segs[S.cur];if(S.tts||n&&n.tts){speak();return}if(n&&n.clip){playClip(n.clip);return}startSeg(n.s,playEnd(S.cur))}
+function playCur(){const n=S.segs[S.cur];if(n&&n.clip){playClip(n.clip);return}if(S.tts||n&&n.tts){speak();return}startSeg(n.s,playEnd(S.cur))}
 function tick(){cancelAnimationFrame(raf);const f=()=>{if(!S.playing)return;if(au.currentTime>=S.stopAt-0.01){segEnd();return}draw();raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
 au.addEventListener('timeupdate',()=>{if(!S.tts&&S.playing&&!S.resting&&au.currentTime>=S.stopAt-0.01)segEnd()});
 au.addEventListener('ended',()=>{if(!S.tts&&S.playing&&!S.resting)segEnd()});
@@ -1495,6 +1503,54 @@ function resume(){
   if(p.after!==undefined){S.playing=true;goOn(p.after);return}
   if(p.t!==undefined){startSeg(p.t,p.end);S.t0=performance.now()-p.ran;return}
   playCur();
+}
+// AI voice (ElevenLabs through the tts_ai RPC): each line is read aloud, uploaded like any recording and kept as
+// that line's own clip with ai:1. Fills lines that have no sound of their own yet (machine voice), or the given lines.
+let aiBusy=false,aiNow=-1;
+const AI_ERR={not_configured:'AI 음성이 아직 준비되지 않았어요. 사이트 주인이 ElevenLabs 키를 넣어야 해요.',ai_quota:'ElevenLabs 크레딧을 다 썼어요. 다음 달에 다시 채워지거나 요금제를 올리면 쓸 수 있어요.',
+  too_many:'오늘 만들 수 있는 AI 음성을 다 썼어요. 내일 다시 해 주세요.',bad_key:'ElevenLabs 키가 맞지 않아요. 사이트 주인에게 알려 주세요.',ai_busy:'ElevenLabs가 지금 바빠요. 잠시 뒤 다시 해 주세요.',
+  auth:'로그인이 만료됐어요. 다시 로그인해 주세요.',bad_text:'300자가 넘는 멘트는 AI 음성으로 만들 수 없어요. 멘트를 나눠 주세요.'};
+const aiText=t=>String(t||'').replace(/[\[(（][^\])）]*[\])）]/g,' ').replace(/\s+/g,' ').trim();
+async function aiSay(text,voice,lang){
+  const {data,error}=await sb.rpc('tts_ai',{p_token:B.session,p_text:text,p_voice:voice,p_lang:langBase(lang||'id')});
+  if(error)throw{code:isAuthErr(error)?'auth':'net'};if(!data||data.error)throw{code:data?data.error:'ai_error'};
+  const bin=atob(data.audio),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
+  return new File([u],'line.mp3',{type:data.mime||'audio/mpeg'})}
+function aiNeed(set,segs){return segs.map((g,i)=>i).filter(i=>{const g=segs[i];return g&&!g.clip&&(set.tts||g.tts)})}
+async function aiFill(set,only){
+  if(aiBusy)return;
+  if(!B.remote||!B.session||B.offline){note('AI 음성은 로그인한 뒤 인터넷이 될 때 만들 수 있어요.');return}
+  if(!canModify(set)){note('이 스크립트를 올린 사람이나 관리자만 AI 음성을 만들 수 있어요.');return}
+  const items=parseScript(set.script,set.mode||'auto',set.fmt===2?'pk':'kp'),open=()=>S.set&&S.set.id===set.id;
+  const segs=open()?S.segs:(Array.isArray(set.segs)&&set.segs.length===items.length?set.segs.map(segCopy):items.map(()=>({s:0,e:0})));
+  const spk=open()?S.spk:(Array.isArray(set.spk)&&set.spk.length===items.length?set.spk.map(spkList):items.map(i=>spkList(i.sp)));
+  const order=[];for(const a of spk)for(const n of a)if(!order.includes(n))order.push(n);
+  const voiceOf=i=>Math.max(0,order.indexOf((spk[i]||[])[0]));
+  const todo=only||aiNeed(set,segs);
+  if(!todo.length){note('AI 음성으로 바꿀 멘트가 없어요. 녹음이 없는 멘트(기계 음성)만 바꿔요.');return}
+  aiBusy=true;let done=0,err=null;const made=new Map();const ui=()=>{if(open()){render();mark();voiceUI()}};
+  const save=()=>{set.segs=segs.map(segCopy);return patchSet(set,{segs:set.segs})};
+  try{
+    for(const i of todo){
+      const t=aiText(items[i]&&items[i].t);if(!t||!segs[i])continue;
+      aiNow=i;note(`AI 음성 만드는 중… ${done+1}/${todo.length}`);ui();
+      const key=voiceOf(i)+'|'+t;let c=made.get(key);
+      if(!c){const f=await aiSay(t,voiceOf(i),set.lang);const a=await uploadAudio(f);c={path:a.path,mime:a.mime,ai:1};made.set(key,c)}
+      delete segs[i].tts;segs[i].clip=Object.assign({},c);done++;
+      if(done%5===0)await save();
+    }
+  }catch(e){err=e&&e.code||'ai_error'}
+  aiBusy=false;aiNow=-1;
+  if(done)await save();ui();
+  if(open())setupView();
+  note(err?(done?`AI 음성 ${done}개를 만들었어요. 나머지는 만들지 못했어요: `:'')+(AI_ERR[err]||(err==='net'||err==='upload'?'인터넷 연결을 확인하고 다시 해 주세요.':'AI 음성을 만들지 못했어요. 잠시 뒤 다시 해 주세요.'))
+    :`AI 음성 ${done}개를 만들었어요. ▶로 들어 보세요.`);
+  if(err==='auth')logout(true);
+}
+function voiceUI(){
+  const mod=!!S.set&&canModify(S.set),left=S.set?aiNeed(S.set,S.segs).length:0;
+  show('#voiceL',S.segs.some((g,i)=>i<S.items.length&&!g.clip&&(S.tts||g.tts)));
+  show('#aiBtn',mod&&B.remote&&!!B.session&&!B.offline&&left>0);$('#aiBtn').textContent=`✨ AI 음성 만들기 (${left}줄)`;$('#aiBtn').disabled=aiBusy;
 }
 // a line's own recording: record in the browser or pick a file; uploaded like any recording, kept in segs[i].clip
 let lineRec=null;
@@ -1568,8 +1624,9 @@ list.addEventListener('click',ev=>{
   if(act==='spnew'){S.newSpk=i;render();mark();return}
   if(act==='spok'){addSpeaker(i);return}
   if(act==='src'){const g=S.segs[i],v=b.dataset.v;stop();
+    if(v==='ai'){S.clipFor=-1;aiFill(S.set,[i]);return}
     if(v==='rec'){delete g.tts;delete g.clip;S.clipFor=-1}else if(v==='tts'){g.tts=1;delete g.clip;S.clipFor=-1}else S.clipFor=g.clip?-1:i;
-    if(v!=='clip')saveSegs();show('#voiceL',S.tts||S.segs.some(x=>x.tts));render();mark();return}
+    if(v!=='clip')saveSegs();voiceUI();render();mark();return}
   if(act==='crec'){recLine(i);return}
   if(act==='cfile'){S.clipFileFor=i;$('#clipIn').click();return}
   if(act&&act!=='play'){
@@ -1613,6 +1670,8 @@ $('#speed').addEventListener('change',()=>{au.playbackRate=+$('#speed').value;if
 $('#voice').onchange=()=>{pref.set('voice.'+(S.lang||'id'),$('#voice').value);if(S.playing&&S.tts)speak()};
 $('#go').onclick=()=>EDIT?saveEdit():saveForm(false);
 $('#ttsGo').onclick=()=>saveForm(true);
+$('#aiGo').onclick=()=>saveForm('ai');
+$('#aiBtn').onclick=()=>S.set&&aiFill(S.set);
 $('#addBtn').onclick=()=>{if(B.remote&&!B.session){showAuth('대본을 추가하려면 로그인해 주세요. 처음이면 회원가입을 눌러 주세요.','add');return}openForm()};
 $('#cancel').onclick=()=>{if(EDIT){EDIT=null;clearForm();msg('')}goLib()};
 $('#backBtn').onclick=goLib;

@@ -24,6 +24,8 @@ The repo is connected to Supabase's GitHub integration ("Deploy to production" o
   never commits real values. Until it runs, the init migration's random placeholder locks sign-up and admin.
 - `deepl-settings.sql` — puts the DeepL API key into `settings.deepl_key`; like `admin-settings.sql`, the owner runs it
   by hand and never commits a real key.
+- `elevenlabs-settings.sql` — puts the ElevenLabs key into `settings.eleven_key` (optional `eleven_voices`, `eleven_model`);
+  run by hand like `deepl-settings.sql`, never commit a real key.
 - `README.md` — setup guide for the (non-developer) site owner, in Korean.
 - `sw.js`, `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` — home-screen app + offline. The service worker
   only keeps the page shell, supabase-js and fonts (`naskah-shell-vN`; bump N when `CORE` changes). It never caches
@@ -150,6 +152,15 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   that slice of the analysis). Notes-only edits keep `segs` untouched. A new recording still re-splits everything.
 - Deleting lives in the settings forms: 세트 설정 has 이 대본 삭제 (moves to trash, asks once) and 폴더 설정 has 이 폴더 삭제
   (`delete_folder`, owner only). The practice view has no delete button.
+- AI voice (ElevenLabs): `tts_ai(p_token, p_text, p_voice, p_lang)` (signed in; 300 chars per call, 300 calls / 4000 chars a day
+  per account, `tts_uses`) calls `/v1/text-to-speech/<voice>/with-timestamps` through the `http` extension and returns
+  `audio_base64` (JSON, so no binary through pgsql-http). `p_voice` is an index into `settings.eleven_voices` (default
+  Sarah, Roger premade voices); model `settings.eleven_model` (default `eleven_flash_v2_5`, gets `language_code`).
+  The page (`aiFill`) uploads each mp3 to the `audio` bucket and stores it as that line's `clip` with `ai:1`; voice = the
+  line's first speaker's order. Fills lines with no own sound (`tts` sets, or `tts:1` lines); 구간 수정 has an AI 음성 choice
+  per line; ✨ AI 음성으로 저장 (new set) and ✨ AI 음성 만들기 (practice). Own clips play before machine voice, also in
+  `tts` sets. Editing a `tts` set keeps clips by line text; if the set used AI voice, new lines are filled automatically.
+  The DB test fakes ElevenLabs in the `http` stub; the mock has `tts_ai` (`sbmock.noai` = not configured).
 - Backup lives in 내 정보 (`#me`, no separate page): export takes every set the person can see in all spaces
   (`B.rawSets`, trash included, with `kind`); import skips scripts already in any space and adds the rest to the current space.
 - Backups use `app: 'latihan-naskah'` in the JSON — keep that id so older backups still import.
