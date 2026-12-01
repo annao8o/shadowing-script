@@ -68,6 +68,7 @@ select{min-height:44px;border-radius:999px;border:1px solid var(--line);backgrou
 @media(max-width:600px){.opts.tgs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.opts.tgs::-webkit-scrollbar{display:none}.opts.tgs .tg{flex:none;white-space:nowrap}}
 .opts label{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
 .opts select{min-height:34px;font-size:14px;padding:0 10px}
+.opts select.toc{flex:none;min-height:32px;max-width:46vw;border-radius:999px;font-size:13.5px;font-weight:700;padding:0 28px 0 12px;text-overflow:ellipsis}
 .tg{position:relative;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:13.5px;font-weight:600}
 .tg::after,.sc::after{content:"";position:absolute;inset:-4px 0}
 .tg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -470,6 +471,7 @@ body.pred .pre{display:block}
       <label>따라 말할 쉼 <select id="gap"><option value="0">없음</option><option value="0.5">짧게</option><option value="1">문장 길이만큼</option><option value="1.5">넉넉히</option></select></label>
     </div>
     <div class="opts tgs">
+      <select class="toc hidden" id="toc" aria-label="소제목으로 이동"></select>
       <button class="tg" id="cont" aria-pressed="true">다음 멘트로 이어서</button>
       <button class="tg" id="hideId" aria-pressed="false">대본 가리기</button>
       <button class="tg" id="showPr" aria-pressed="true">발음 표시</button>
@@ -1212,9 +1214,19 @@ function setupView(){
   if(pressed('#spkEdit')&&!mod)$('#spkEdit').click();
   $('#wave').style.height=S.tts?'64px':'';
   if(S.tts){$('#wEmpty').textContent='';show('#wEmpty',true);cv.classList.add('hidden')}
-  loadVoices();render();mark();
+  tocUI();loadVoices();render();mark();
 }
 
+// 소제목(## 줄)으로 이동: 위쪽 고정 줄의 목차에서 고르면 그 소제목으로 스크롤하고, 스크롤하면 지금 구간이 표시돼요
+function tocUI(){const ts=S.notes.map((n,k)=>n.h?[k,n.t]:null).filter(Boolean);show('#toc',ts.length>0);
+  $('#toc').innerHTML='<option value="">📑 목차</option>'+ts.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('');tocSync()}
+function tocSync(){const sel=$('#toc');if(!sel||sel.classList.contains('hidden')||$('#practice').classList.contains('hidden'))return;
+  const lim=tgsBottom()+12;let cur='';for(const el of list.querySelectorAll('li.nth[data-tk]')){if(el.getBoundingClientRect().top<=lim)cur=el.dataset.tk;else break}
+  if(sel.value!==cur)sel.value=cur}
+$('#toc').onchange=()=>{const v=$('#toc').value;const el=v===''?null:list.querySelector(`li.nth[data-tk="${v}"]`);
+  if(!el){scrollTo({top:0,behavior:'smooth'});return}
+  const t=$('.opts.tgs'),h=t?t.getBoundingClientRect().height:0;scrollTo({top:el.getBoundingClientRect().top+scrollY-h-8,behavior:'smooth'})};
+let tocT=0;addEventListener('scroll',()=>{if(!tocT)tocT=setTimeout(()=>{tocT=0;tocSync()},120)},{passive:true});
 const autoPr=i=>S.items[i].pr||(AUTO_PR.includes(S.lang)?pronounce(S.items[i].t):'');
 const prOf=i=>S.pr[i]||autoPr(i);
 let prT=0;const savePr=()=>{clearTimeout(prT);prT=setTimeout(()=>S.set&&patchSet(S.set,{pr:S.pr.slice()}),500)};
@@ -1379,7 +1391,7 @@ function srcCtl(i){const g=S.segs[i],k=srcOf(g),open=k==='clip'||S.clipFor===i;
 function render(){
   renderSpkBar();
   const sp=speakers();
-  const notesAt=k=>S.notes.filter(n=>n.at===k).map(n=>n.h?`<li class="nt nth${S.filter?' off':''}" role="heading" aria-level="3">${esc(n.t)}</li>`:`<li class="nt${S.filter?' off':''}">${esc(n.t)}</li>`).join('');
+  const notesAt=k=>S.notes.filter(n=>n.at===k).map(n=>n.h?`<li class="nt nth${S.filter?' off':''}" role="heading" aria-level="3" data-tk="${S.notes.indexOf(n)}">${esc(n.t)}</li>`:`<li class="nt${S.filter?' off':''}">${esc(n.t)}</li>`).join('');
   list.innerHTML=S.items.map((it,i)=>{const g=S.segs[i]||{s:0,e:0},who=S.spk[i];
     const chips=sp.map((n,k)=>`<button data-act="sp" data-v="${esc(n)}" style="--c:var(--s${k%8})" aria-pressed="${who.includes(n)}">${esc(n)}</button>`).join('')+
       `<button data-act="sp" data-v="" aria-pressed="${!who.length}">없음</button>`+

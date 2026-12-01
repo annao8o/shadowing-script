@@ -117,6 +117,8 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
 - Script lines starting with `#` are notes (`##` = bold section title, `#` = grey memo): `parseScript` keeps them out of
   the items (so `segs`/`spk`/`pr` indexes don't move) and returns them as `items.notes` (`{at, t, h}` = shown before
   line `at`; `h` = title). Editing only notes keeps `segs`.
+  Titles get a 목차 select (`#toc`) at the start of the sticky toggle row: picking one scrolls to it, scrolling
+  shows the current section (`tocUI`/`tocSync`, title rows carry `data-tk` = index in `S.notes`).
 - Two top tabs, 대본 and 회화, both showing the library filtered by `kind` ('script' | 'talk', `B.kind`; route `#talk`).
   `sets.kind` / `folders.kind` are changed with `set_kind` (owner or admin) and `set_folder_kind` (owner; also moves the
   sets inside). A set in a folder follows the folder (`kindOf`). `create_set` has no kind, so `addSet` calls `set_kind`
