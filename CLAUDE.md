@@ -155,7 +155,8 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
 - AI voice (ElevenLabs): `tts_ai(p_token, p_text, p_voice, p_lang)` (signed in; 300 chars per call, 300 calls / 4000 chars a day
   per account, `tts_uses`) calls `/v1/text-to-speech/<voice>/with-timestamps` through the `http` extension and returns
   `audio_base64` (JSON, so no binary through pgsql-http). `p_voice` is an index into `settings.eleven_voices` (default
-  Sarah, Roger premade voices); model `settings.eleven_model` (default `eleven_flash_v2_5`, gets `language_code`).
+  BonaErwin `GmkWJneRwj7Dm7KM5NPf`, a library voice; when the plan refuses it, retries with premade Sarah/Roger by index and
+  returns `fallback: true`, which the page mentions); model `settings.eleven_model` (default `eleven_flash_v2_5`, gets `language_code`).
   The page (`aiFill`) uploads each mp3 to the `audio` bucket and stores it as that line's `clip` with `ai:1`; voice = the
   line's first speaker's order. Fills lines with no own sound (`tts` sets, or `tts:1` lines); 구간 수정 has an AI 음성 choice
   per line; ✨ AI 음성으로 저장 (new set) and ✨ AI 음성 만들기 (practice). Own clips play before machine voice, also in

@@ -50,6 +50,7 @@ begin
   if r.uri like 'https://api.elevenlabs.io/%' then
     if auth like '%bad%' then return row(401, 'application/json', null, '{"detail":{"status":"invalid_api_key"}}')::extensions.http_response; end if;
     if auth like '%quota%' then return row(401, 'application/json', null, '{"detail":{"status":"quota_exceeded"}}')::extensions.http_response; end if;
+    if auth like '%free%' and r.uri like '%GmkWJneRwj7Dm7KM5NPf%' then return row(402, 'application/json', null, '{"detail":{"status":"paid_plan_required"}}')::extensions.http_response; end if;
     return row(200, 'application/json', null, jsonb_build_object('audio_base64', encode(convert_to(r.content::jsonb->>'text', 'UTF8'), 'base64'), 'alignment', null)::text)::extensions.http_response;
   end if;
   if auth like '%bad%' then return row(403, 'application/json', null, '{}')::extensions.http_response; end if;
@@ -272,14 +273,22 @@ check(a1.ok && Buffer.from(a1.audio, 'base64').toString() === 'Selamat pagi' && 
 await db.exec('reset role');
 let ec = (await db.query("select uri, auth, body from extensions.http_log where uri like '%elevenlabs%' order by ctid desc limit 1")).rows[0];
 await db.exec('set role anon');
-check(ec.uri.includes('/text-to-speech/EXAVITQu4vr4xnSDxMaL/with-timestamps') && ec.auth === 'el-test-key' && JSON.parse(ec.body).model_id === 'eleven_flash_v2_5' && JSON.parse(ec.body).language_code === 'id', 'default voice, model and language; key goes in the header');
+check(a1.fallback === false && ec.uri.includes('/text-to-speech/GmkWJneRwj7Dm7KM5NPf/with-timestamps') && ec.auth === 'el-test-key' && JSON.parse(ec.body).model_id === 'eleven_flash_v2_5' && JSON.parse(ec.body).language_code === 'id', 'default voice, model and language; key goes in the header');
+await db.exec("reset role; update settings set eleven_voices = array['EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17'] where id = 1; set role anon");
 await ai(ja.token, 'x', 3, 'ms');
+await db.exec("reset role; update settings set eleven_voices = null where id = 1; set role anon");
 await db.exec('reset role');
 ec = (await db.query("select uri, body from extensions.http_log where uri like '%elevenlabs%' order by ctid desc limit 1")).rows[0];
 await db.exec('set role anon');
 check(ec.uri.includes('/CwhRBWXzGAHq8TQ4Fs17/') && JSON.parse(ec.body).language_code === 'ms', 'voice numbers wrap around the voice list; language passes through');
 check((await ai(ja.token, '')).error === 'bad_text' && (await ai(ja.token, 'a'.repeat(301))).error === 'bad_text', 'empty or over 300 characters refused');
 check(!JSON.stringify(await ai(ja.token, 'kunci?')).includes('el-test-key'), 'the key never comes back');
+await db.exec("reset role; update settings set eleven_key = 'free-key' where id = 1; set role anon");
+const fb = await ai(ja.token, 'Halo', 1);
+await db.exec('reset role');
+const fbUris = (await db.query("select uri from extensions.http_log where uri like '%elevenlabs%' order by ctid desc limit 2")).rows.map((r) => r.uri);
+await db.exec("set role anon; reset role; update settings set eleven_key = 'el-test-key' where id = 1; set role anon");
+check(fb.ok && fb.fallback === true && fbUris[0].includes('/CwhRBWXzGAHq8TQ4Fs17/') && fbUris[1].includes('/GmkWJneRwj7Dm7KM5NPf/'), 'a voice the plan cannot use falls back to a base voice');
 check(typeof (await q('select eleven_key from settings')) === 'string' && typeof (await q('select * from tts_uses')) === 'string', 'key and usage log not readable directly');
 for (let i = 0; i < 13; i++) await ai(bu.token, 'b'.repeat(300));
 check((await ai(bu.token, 'c'.repeat(300))).error === 'too_many' && (await ai(ja.token, 'c')).ok, 'daily limit per person (4000 characters)');

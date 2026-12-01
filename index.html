@@ -1515,7 +1515,7 @@ async function aiSay(text,voice,lang){
   const {data,error}=await sb.rpc('tts_ai',{p_token:B.session,p_text:text,p_voice:voice,p_lang:langBase(lang||'id')});
   if(error)throw{code:isAuthErr(error)?'auth':'net'};if(!data||data.error)throw{code:data?data.error:'ai_error'};
   const bin=atob(data.audio),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
-  return new File([u],'line.mp3',{type:data.mime||'audio/mpeg'})}
+  const f=new File([u],'line.mp3',{type:data.mime||'audio/mpeg'});f.fb=!!data.fallback;return f}
 function aiNeed(set,segs){return segs.map((g,i)=>i).filter(i=>{const g=segs[i];return g&&!g.clip&&(set.tts||g.tts)})}
 async function aiFill(set,only){
   if(aiBusy)return;
@@ -1528,14 +1528,14 @@ async function aiFill(set,only){
   const voiceOf=i=>Math.max(0,order.indexOf((spk[i]||[])[0]));
   const todo=only||aiNeed(set,segs);
   if(!todo.length){note('AI 음성으로 바꿀 멘트가 없어요. 녹음이 없는 멘트(기계 음성)만 바꿔요.');return}
-  aiBusy=true;let done=0,err=null;const made=new Map();const ui=()=>{if(open()){render();mark();voiceUI()}};
+  aiBusy=true;let done=0,err=null,fb=0;const made=new Map();const ui=()=>{if(open()){render();mark();voiceUI()}};
   const save=()=>{set.segs=segs.map(segCopy);return patchSet(set,{segs:set.segs})};
   try{
     for(const i of todo){
       const t=aiText(items[i]&&items[i].t);if(!t||!segs[i])continue;
       aiNow=i;note(`AI 음성 만드는 중… ${done+1}/${todo.length}`);ui();
       const key=voiceOf(i)+'|'+t;let c=made.get(key);
-      if(!c){const f=await aiSay(t,voiceOf(i),set.lang);const a=await uploadAudio(f);c={path:a.path,mime:a.mime,ai:1};made.set(key,c)}
+      if(!c){const f=await aiSay(t,voiceOf(i),set.lang);if(f.fb)fb++;const a=await uploadAudio(f);c={path:a.path,mime:a.mime,ai:1};made.set(key,c)}
       delete segs[i].tts;segs[i].clip=Object.assign({},c);done++;
       if(done%5===0)await save();
     }
@@ -1544,7 +1544,7 @@ async function aiFill(set,only){
   if(done)await save();ui();
   if(open())setupView();
   note(err?(done?`AI 음성 ${done}개를 만들었어요. 나머지는 만들지 못했어요: `:'')+(AI_ERR[err]||(err==='net'||err==='upload'?'인터넷 연결을 확인하고 다시 해 주세요.':'AI 음성을 만들지 못했어요. 잠시 뒤 다시 해 주세요.'))
-    :`AI 음성 ${done}개를 만들었어요. ▶로 들어 보세요.`);
+    :`AI 음성 ${done}개를 만들었어요. ▶로 들어 보세요.`+(fb?' 고른 목소리(BonaErwin)는 ElevenLabs 유료 플랜에서만 쓸 수 있어서 기본 목소리로 만들었어요.':''));
   if(err==='auth')logout(true);
 }
 function voiceUI(){
