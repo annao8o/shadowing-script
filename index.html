@@ -75,6 +75,11 @@ select{min-height:44px;border-radius:999px;border:1px solid var(--line);backgrou
 .alpr{min-height:22px;margin:6px 2px 0;color:var(--redink);font-weight:700;font-size:15px}
 .alopts{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0 4px}.alopts label{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
 .alopts select{min-height:40px;font-size:14px;padding:0 10px;max-width:62vw}
+.gap{list-style:none;display:flex;justify-content:center;margin:-6px 0}
+.gap button{width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;padding:0}
+.gap button span{width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--mute);color:var(--mute);display:grid;place-items:center;font-size:20px;line-height:1;font-weight:600}
+.gap button:hover span,.gap button:focus-visible span{border-style:solid;border-color:var(--red);color:var(--red)}
+.gap.off{display:none}li.alslot{list-style:none}li.alslot .addln{margin:4px 0 10px}
 .tg{position:relative;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:13.5px;font-weight:600}
 .tg::after,.sc::after{content:"";position:absolute;inset:-4px 0}
 .tg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -482,7 +487,8 @@ body.pred .pre{display:block}
       <button class="tg hidden" id="aiBtn">✨ AI 음성 만들기</button>
     </div>
     <p class="hint hidden" id="editHint"><span id="editHintT">시작·끝을 조정하면 바뀐 부분을 바로 들려주고 자동 저장합니다.</span> <span id="stepW">조정 단위 <select id="step" style="min-height:36px;font-size:14px"><option value="0.1">0.1초</option><option value="0.5">0.5초</option></select></span></p>
-    <div class="addln hidden" id="addLn" role="group" aria-labelledby="alH">
+    <p class="hint hidden" id="alHint">멘트 사이의 ＋를 누르면 그 자리에 새 멘트를 넣을 수 있어요.</p>
+    <div id="addLnHome"><div class="addln hidden" id="addLn" role="group" aria-labelledby="alH">
       <h3 id="alH">멘트 추가</h3>
       <div id="alKoW"><label class="f" for="alKo">한국어로 적기</label>
       <textarea id="alKo" class="inp" rows="2" maxlength="300" placeholder="예: 스티커 받아 가세요!"></textarea>
@@ -491,13 +497,13 @@ body.pred .pre{display:block}
       <input id="alT" class="inp" maxlength="300" autocomplete="off" placeholder="번역 결과가 여기에 들어와요. 직접 적어도 돼요.">
       <div class="alpr" id="alPr" aria-live="polite"></div>
       <div class="alopts">
-        <label>위치 <select id="alPos"></select></label>
+        <select id="alPos" class="hidden" aria-hidden="true"></select>
         <label>화자 <select id="alSp"></select></label>
         <label>소리 <select id="alVo"><option value="ai">AI 음성</option><option value="tts">기계 음성</option></select></label>
       </div>
       <div class="row"><button class="btn main" id="alGo">이 자리에 추가</button><button class="btn" id="alNo">취소</button></div>
       <div id="alMsg" class="bkmsg" role="status"></div>
-    </div>
+    </div></div>
     <p class="hint hidden" id="prHint">한글 발음은 자동으로 만들어져요. 어색한 줄은 고쳐 쓰면 저장되고, 비우면 자동 발음으로 돌아가요.</p>
     <p class="hint hidden" id="spkHint">멘트마다 아래 화자 버튼을 눌러 지정하세요. 여러 명을 함께 고를 수 있고, 다시 누르면 빠져요. ‘+ 새 화자’로 이름을 추가할 수 있어요.</p>
     <div class="spkbar hidden" id="spkBar" role="group" aria-label="화자별 보기"></div>
@@ -740,7 +746,7 @@ const GEAR='<path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.5
 const FOLDER='<path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>',CHEV='<path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/>';
 const PLAY='<path d="M7 4v16l13-8z"/>',PAUSE='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
 const au=$('#au'),cv=$('#cv'),list=$('#list');
-const S={set:null,items:[],notes:[],segs:[],spk:[],pr:[],filter:null,pk:null,hop:0.01,dur:0,cur:-1,playing:false,left:0,stopAt:0,timer:0,temp:false,resting:false,tts:false,tok:0,t0:0,newSpk:-1};
+const S={set:null,items:[],notes:[],segs:[],spk:[],pr:[],filter:null,pk:null,hop:0.01,dur:0,cur:-1,playing:false,left:0,stopAt:0,timer:0,temp:false,resting:false,tts:false,tok:0,t0:0,newSpk:-1,addMode:false,addAt:null};
 let ROUTE0=location.hash;
 function setRoute(r){const h=r?'#'+r:'';if(location.hash===h)return;try{history.replaceState(null,'',h||location.pathname+location.search)}catch(e){}}
 const B={kind:'script',spaces:[],space:null,rawSets:[],rawFolders:[],folders:[],folder:null,inbox:[],remote:false,session:'',me:null,login:'',name:'',admin:false,adminKey:'',canAdd:false,needCode:false,all:[],lib:[]};
@@ -1198,7 +1204,7 @@ async function decode(blob){
 function setAudio(blob){try{if(au.src&&au.src.startsWith('blob:'))URL.revokeObjectURL(au.src)}catch(e){}if(blob){au.src=URL.createObjectURL(blob);au.load()}else au.removeAttribute('src')}
 let openTok=0;
 async function openSet(set){
-  const my=++openTok;stop();S.paused=null;S.clipFor=-1;S.recIdx=-1;B.kind=kindOf(set);
+  const my=++openTok;stop();S.paused=null;S.clipFor=-1;S.recIdx=-1;S.addMode=false;S.addAt=null;$('#addLnBtn').setAttribute('aria-pressed','false');show('#alHint',false);show('#addLn',false);B.kind=kindOf(set);
   S.set=set;S.lang=set.lang||'id';S.tts=!!set.tts;S.items=parseScript(set.script,set.mode||'auto',set.fmt===2?'pk':'kp');S.notes=S.items.notes||[];S.cur=-1;S.pk=null;S.dur=set.dur||0;S.filter=null;S.newSpk=-1;
   S.segs=(set.segs&&set.segs.length===S.items.length)?set.segs.map(segCopy):S.items.map(()=>({s:0,e:0}));
   S.spk=(set.spk&&set.spk.length===S.items.length)?set.spk.map(spkList):S.items.map(i=>spkList(i.sp));
@@ -1247,25 +1253,26 @@ let tocT=0;addEventListener('scroll',()=>{if(!tocT)tocT=setTimeout(()=>{tocT=0;t
    Korean in -> DeepL (translate_ko) -> the set's language, Hangul pronunciation shown live; the new line goes into the
    script right after the chosen line (as "speaker: text | | 뜻", one item whatever the split mode), every other line keeps
    its segment, speaker and pronunciation, and the new line gets machine voice or an AI clip (aiFill). */
-function addLnUI(){const ok=!!S.set&&canModify(S.set)&&!B.offline;show('#addLnBtn',ok);if(!ok)addLnClose()}
-function addLnClose(){show('#addLn',false);$('#addLnBtn').setAttribute('aria-pressed','false')}
-function addLnOpen(){
+function addLnUI(){const ok=!!S.set&&canModify(S.set)&&!B.offline;show('#addLnBtn',ok);if(!ok&&S.addMode)addLnMode(false)}
+function addLnMode(on){S.addMode=on;S.addAt=null;$('#addLnBtn').setAttribute('aria-pressed',String(on));show('#alHint',on);show('#addLn',false);render();mark()}
+function addLnClose(){S.addAt=null;show('#addLn',false);render();mark()}
+function addLnOpen(at){
   const lang=S.lang||'id',ln=langName(lang),canTr=B.remote&&!!DL[lang],canAi=B.remote&&!!B.session;
   show('#alKoW',canTr);$('#alTr').textContent=ln+'로 바꾸기';$('#alTL').textContent=ln;
-  const at=S.cur>=0?S.cur:S.items.length-1;
+  S.addAt=at;$('#alH').textContent=at<0?'맨 앞에 멘트 추가':`${at+1}번 멘트 다음에 추가`;
   $('#alPos').innerHTML='<option value="-1">맨 앞에</option>'+S.items.map((it,i)=>`<option value="${i}">${i+1}번 다음 · ${esc(it.t.length>16?it.t.slice(0,16)+'…':it.t)}</option>`).join('');
   $('#alPos').value=String(at);
   const sp=speakers();$('#alSp').innerHTML='<option value="">화자 없음</option>'+sp.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  const prev=(S.spk[at]||[])[0]||'';$('#alSp').value=sp.length===2&&prev?sp.find(n=>n!==prev):'';
+  const prev=(S.spk[at]||[])[0]||'';$('#alSp').value=sp.length===1?sp[0]:sp.length===2&&prev?sp.find(n=>n!==prev):'';
   $('#alVo').querySelector('[value="ai"]').disabled=!canAi;
   $('#alVo').value=canAi&&(S.tts||S.segs.some(g=>g.clip&&g.clip.ai)||!SY)?'ai':'tts';
-  $('#alMsg').textContent='';show('#addLn',true);$('#addLnBtn').setAttribute('aria-pressed','true');
+  $('#alMsg').textContent='';show('#addLn',true);render();mark();
   alPrev();const t=$('.opts.tgs'),h=t?t.getBoundingClientRect().height:0;
   scrollTo({top:$('#addLn').getBoundingClientRect().top+scrollY-h-8,behavior:'smooth'});
   setTimeout(()=>(canTr?$('#alKo'):$('#alT')).focus({preventScroll:true}),350)}
 function alPrev(){const t=$('#alT').value.trim();$('#alPr').textContent=t&&AUTO_PR.includes(S.lang)?pronounce(t):''}
 $('#alT').addEventListener('input',alPrev);
-$('#addLnBtn').onclick=()=>{if($('#addLn').classList.contains('hidden'))addLnOpen();else addLnClose()};
+$('#addLnBtn').onclick=()=>addLnMode(!S.addMode);
 $('#alNo').onclick=()=>{addLnClose();$('#alKo').value='';$('#alT').value='';alPrev()};
 $('#alTr').onclick=async()=>{
   const ko=$('#alKo').value.trim();if(!ko){$('#alMsg').textContent='한국어 문장을 적어 주세요.';$('#alKo').focus();return}
@@ -1301,7 +1308,7 @@ $('#alGo').onclick=async()=>{
   try{await patchSet(set,patch)}catch(e){}
   Object.assign(set,patch,{segs:segs.map(segCopy)});
   S.items=items;S.notes=items.notes||[];S.segs=segs;S.spk=spk;S.pr=pr;S.cur=p;
-  $('#alGo').disabled=false;$('#alKo').value='';$('#alT').value='';addLnClose();setupView();
+  $('#alGo').disabled=false;$('#alKo').value='';$('#alT').value='';S.addAt=null;show('#addLn',false);setupView();
   const li=list.querySelector(`li.ln[data-i="${p}"]`);if(li){const tb=$('.opts.tgs'),h=tb?tb.getBoundingClientRect().height:0;scrollTo({top:li.getBoundingClientRect().top+scrollY-h-12,behavior:'smooth'})}
   if(useAi)aiFill(set,[p]);else note(`${p+1}번에 멘트를 추가했어요. 기계 음성으로 읽어요.`)};
 const autoPr=i=>S.items[i].pr||(AUTO_PR.includes(S.lang)?pronounce(S.items[i].t):'');
@@ -1469,18 +1476,21 @@ function render(){
   renderSpkBar();
   const sp=speakers();
   const notesAt=k=>S.notes.filter(n=>n.at===k).map(n=>n.h?`<li class="nt nth${S.filter?' off':''}" role="heading" aria-level="3" data-tk="${S.notes.indexOf(n)}">${esc(n.t)}</li>`:`<li class="nt${S.filter?' off':''}">${esc(n.t)}</li>`).join('');
+  if($('#addLn').parentNode!==$('#addLnHome'))$('#addLnHome').appendChild($('#addLn'));
+  const gap=k=>!S.addMode?'':S.addAt===k?'<li class="alslot"></li>':`<li class="gap${k>=0&&!visible(k)?' off':''}"><button data-gap="${k}" aria-label="${k<0?'맨 앞에':k+1+'번 멘트 다음에'} 멘트 추가"><span aria-hidden="true">+</span></button></li>`;
   list.innerHTML=S.items.map((it,i)=>{const g=S.segs[i]||{s:0,e:0},who=S.spk[i];
     const chips=sp.map((n,k)=>`<button data-act="sp" data-v="${esc(n)}" style="--c:var(--s${k%8})" aria-pressed="${who.includes(n)}">${esc(n)}</button>`).join('')+
       `<button data-act="sp" data-v="" aria-pressed="${!who.length}">없음</button>`+
       (S.newSpk===i?`<input data-act="spin" placeholder="화자 이름" maxlength="24" aria-label="새 화자 이름"><button data-act="spok">추가</button>`:`<button data-act="spnew">+ 새 화자</button>`);
-    return notesAt(i)+`<li class="ln${i===S.cur?' on':''}${visible(i)?'':' off'}" data-i="${i}">
+    return notesAt(i)+(i===0?gap(-1):'')+`<li class="ln${i===S.cur?' on':''}${visible(i)?'':' off'}" data-i="${i}">
 <span class="no">${i+1}</span>
 <div>${who.map(n=>`<span class="pill" style="${colorOf(n)}">${esc(n)}</span>`).join('')}<div class="tx">${esc(it.t)}</div><div class="pr">${esc(prOf(i))}</div>${it.ko?`<div class="ko">${esc(it.ko)}</div>`:''}${S.tts?'':`<div class="tm">${tmText(i)}</div>`}</div>
 <button class="pl" data-act="play" aria-label="${i+1}번 멘트 듣기"><svg viewBox="0 0 24 24" fill="currentColor">${S.playing&&i===S.cur?PAUSE:PLAY}</svg></button>
 ${S.tts?'':`<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>`}${!B.remote?'':srcCtl(i)}
 <div class="spe">${chips}</div>
 <div class="pre"><input data-act="pr" data-i="${i}" value="${esc(prOf(i))}" aria-label="${i+1}번 멘트 한글 발음"></div>
-</li>`}).join('')+notesAt(S.items.length);
+</li>`+gap(i)}).join('')+notesAt(S.items.length);
+  const slot=list.querySelector('li.alslot');if(slot)slot.appendChild($('#addLn'));
   const inp=list.querySelector('input[data-act="spin"]');if(inp)inp.focus();
 }
 function mark(){
@@ -1706,6 +1716,7 @@ list.addEventListener('change',e=>{const t=e.target;if(t.dataset.act!=='pr')retu
 list.addEventListener('keydown',e=>{if(e.target.dataset.act==='pr'&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 list.addEventListener('keydown',e=>{if(e.target.dataset.act==='spin'){if(e.key==='Enter'){e.preventDefault();addSpeaker(+e.target.closest('.ln').dataset.i)}else if(e.key==='Escape'){S.newSpk=-1;render();mark()}}});
 list.addEventListener('click',ev=>{
+  const gb=ev.target.closest('button[data-gap]');if(gb){addLnOpen(+gb.dataset.gap);return}
   const li=ev.target.closest('.ln');if(!li)return;const i=+li.dataset.i,b=ev.target.closest('button,input'),act=b&&b.dataset.act;
   if(act==='spin'||act==='pr')return;
   if(act==='sp'){const v=b.dataset.v,order=speakers(),cur=S.spk[i];
