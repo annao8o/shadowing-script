@@ -87,9 +87,6 @@ ol.lines{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:8px}
 .tm{font-size:12.5px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pl{width:48px;height:48px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center}
 .pl svg{width:20px;height:20px}
-body.hid .tx{filter:blur(7px);user-select:none}
-body.hid .ln.peek .tx{filter:none}
-body.hko .ko{display:none}
 .ed{display:none;grid-column:2/4;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13.5px;color:var(--mute)}
 body.edit .ed{display:flex}
 .ed span{display:inline-flex;gap:4px;align-items:center}
@@ -195,8 +192,6 @@ body.spk .spe{display:flex}
 .mine{color:var(--redink);font-weight:700}
 .pr{font-size:15px;line-height:1.45;margin-top:2px;color:light-dark(#8a2033,#ffb3bf);font-family:"Noto Sans KR",sans-serif;overflow-wrap:anywhere}
 body.hpr .pr{display:none}
-body.hid .pr{filter:blur(6px)}
-body.hid .ln.peek .pr{filter:none}
 .pre{display:none;grid-column:2/4}
 body.pred .pre{display:block}
 .pre input{width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);font-family:"Noto Sans KR",sans-serif}
@@ -473,15 +468,13 @@ body.pred .pre{display:block}
     <div class="opts tgs">
       <select class="toc hidden" id="toc" aria-label="소제목으로 이동"></select>
       <button class="tg" id="cont" aria-pressed="true">다음 멘트로 이어서</button>
-      <button class="tg" id="hideId" aria-pressed="false">대본 가리기</button>
       <button class="tg" id="showPr" aria-pressed="true">발음 표시</button>
-      <button class="tg" id="hideKo" aria-pressed="false">번역 가리기</button>
       <button class="tg" id="edit" aria-pressed="false">구간 수정</button>
       <button class="tg hidden" id="spkEdit" aria-pressed="false">화자 지정</button>
       <button class="tg hidden" id="prEdit" aria-pressed="false">발음 수정</button>
       <button class="tg hidden" id="aiBtn">✨ AI 음성 만들기</button>
     </div>
-    <p class="hint hidden" id="editHint">시작·끝을 조정하면 바뀐 부분을 바로 들려주고 자동 저장합니다. 조정 단위 <select id="step" style="min-height:36px;font-size:14px"><option value="0.1">0.1초</option><option value="0.5">0.5초</option></select></p>
+    <p class="hint hidden" id="editHint"><span id="editHintT">시작·끝을 조정하면 바뀐 부분을 바로 들려주고 자동 저장합니다.</span> <span id="stepW">조정 단위 <select id="step" style="min-height:36px;font-size:14px"><option value="0.1">0.1초</option><option value="0.5">0.5초</option></select></span></p>
     <p class="hint hidden" id="prHint">한글 발음은 자동으로 만들어져요. 어색한 줄은 고쳐 쓰면 저장되고, 비우면 자동 발음으로 돌아가요.</p>
     <p class="hint hidden" id="spkHint">멘트마다 아래 화자 버튼을 눌러 지정하세요. 여러 명을 함께 고를 수 있고, 다시 누르면 빠져요. ‘+ 새 화자’로 이름을 추가할 수 있어요.</p>
     <div class="spkbar hidden" id="spkBar" role="group" aria-label="화자별 보기"></div>
@@ -1204,13 +1197,13 @@ async function openSet(set){
   }catch(e){if(my!==openTok)return;$('#wEmpty').textContent='음성 파일을 불러오지 못했어요. 새로고침해 보거나, 올린 사람에게 다시 추가를 부탁해 주세요.'}
 }
 function setupView(){
-  const hasKo=S.items.some(i=>i.ko);show('#hideKo',hasKo);
   $('#sumT').textContent=S.set.title||(S.items.length+'개 멘트');
   $('#sumS').textContent=langName(S.lang)+' · '+S.items.length+'개 멘트 · '+(S.tts?(S.segs.length&&S.segs.every(g=>g.clip)?'AI 음성':'기계 음성'):'녹음 '+fmt(S.dur));
   const mod=canModify(S.set);
-  voiceUI();show('#edit',!S.tts&&mod);show('#spkEdit',mod);show('#prEdit',mod);
+  voiceUI();const edOk=mod&&(!S.tts||B.remote);show('#edit',edOk);$('#edit').textContent=S.tts?'멘트 소리':'구간 수정';
+  $('#editHintT').textContent=S.tts?'멘트마다 소리를 고를 수 있어요. AI 음성 ↻를 누르면 그 멘트만 다시 만들어요.':'시작·끝을 조정하면 바뀐 부분을 바로 들려주고 자동 저장합니다.';show('#stepW',!S.tts);show('#spkEdit',mod);show('#prEdit',mod);
   if(pressed('#prEdit')&&!mod)$('#prEdit').click();
-  if(pressed('#edit')&&(S.tts||!mod))$('#edit').click();
+  if(pressed('#edit')&&!edOk)$('#edit').click();
   if(pressed('#spkEdit')&&!mod)$('#spkEdit').click();
   $('#wave').style.height=S.tts?'64px':'';
   if(S.tts){$('#wEmpty').textContent='';show('#wEmpty',true);cv.classList.add('hidden')}
@@ -1385,8 +1378,8 @@ async function saveEdit(){
 const srcOf=g=>g&&g.clip?(g.clip.ai?'ai':'clip'):g&&g.tts?'tts':'rec';
 const tmText=i=>{const g=S.segs[i]||{s:0,e:0},k=srcOf(g);return k==='clip'?'따로 녹음한 소리':k==='ai'?'AI 음성':k==='tts'?'기계 음성':`${fmt(g.s)} – ${fmt(g.e)} · ${(g.e-g.s).toFixed(1)}초`};
 // 구간 수정: where this line's sound comes from
-function srcCtl(i){const g=S.segs[i],k=srcOf(g),open=k==='clip'||S.clipFor===i;
-  return `<div class="ed vs"><span class="vsl">이 멘트 소리</span>`+[['rec','전체 녹음에서'],...(B.session&&!B.offline?[['ai','AI 음성']]:[]),['clip','따로 녹음'],['tts','기계 음성']].map(([v,l])=>`<button data-act="src" data-v="${v}" aria-pressed="${v==='clip'?open:k===v&&S.clipFor!==i}"${v==='ai'&&aiBusy?' disabled':''}>${v==='ai'&&aiNow===i?'만드는 중…':v==='ai'&&k==='ai'?'AI 음성 ↻':l}</button>`).join('')+
+function srcCtl(i){const g=S.segs[i],k0=srcOf(g),k=S.tts&&k0==='rec'?'tts':k0,open=k==='clip'||S.clipFor===i;
+  return `<div class="ed vs"><span class="vsl">이 멘트 소리</span>`+[...(S.tts?[]:[['rec','전체 녹음에서']]),...(B.session&&!B.offline?[['ai','AI 음성']]:[]),['clip','따로 녹음'],['tts','기계 음성']].map(([v,l])=>`<button data-act="src" data-v="${v}" aria-pressed="${v==='clip'?open:k===v&&S.clipFor!==i}"${v==='ai'&&aiBusy?' disabled':''}>${v==='ai'&&aiNow===i?'만드는 중…':v==='ai'&&k==='ai'?'AI 음성 ↻':l}</button>`).join('')+
     (open?`<span class="vsclip"><button data-act="crec" class="${S.recIdx===i?'rec':''}">${S.recIdx===i?'■ 녹음 멈추기':'🎤 녹음하기'}</button><button data-act="cfile">파일 고르기</button>${g&&g.clip?'<small>녹음이 붙어 있어요</small>':'<small>녹음하거나 파일을 고르면 이 멘트에 붙어요</small>'}</span>`:'')+'</div>'}
 function render(){
   renderSpkBar();
@@ -1400,7 +1393,7 @@ function render(){
 <span class="no">${i+1}</span>
 <div>${who.map(n=>`<span class="pill" style="${colorOf(n)}">${esc(n)}</span>`).join('')}<div class="tx">${esc(it.t)}</div><div class="pr">${esc(prOf(i))}</div>${it.ko?`<div class="ko">${esc(it.ko)}</div>`:''}${S.tts?'':`<div class="tm">${tmText(i)}</div>`}</div>
 <button class="pl" data-act="play" aria-label="${i+1}번 멘트 듣기"><svg viewBox="0 0 24 24" fill="currentColor">${S.playing&&i===S.cur?PAUSE:PLAY}</svg></button>
-<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>${S.tts||!B.remote?'':srcCtl(i)}
+${S.tts?'':`<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>`}${!B.remote?'':srcCtl(i)}
 <div class="spe">${chips}</div>
 <div class="pre"><input data-act="pr" data-i="${i}" value="${esc(prOf(i))}" aria-label="${i+1}번 멘트 한글 발음"></div>
 </li>`}).join('')+notesAt(S.items.length);
@@ -1660,7 +1653,6 @@ list.addEventListener('click',ev=>{
     saveSegs();return;
   }
   if(ev.target.closest('.spe,.ed,.pre'))return;
-  if(document.body.classList.contains('hid')&&ev.target.closest('.tx')){li.classList.toggle('peek');return}
   if(i===S.cur&&S.playing){pausePlay();return}
   if(!ready())return;
   if(i===S.cur&&S.paused&&S.paused.cur===i&&ev.target.closest('.pl')){resume();return}
@@ -1671,8 +1663,6 @@ $('#prev').onclick=()=>{if(!ready())return;const k=S.cur<0?firstVis():nextVis(S.
 $('#next').onclick=()=>{if(!ready())return;const k=S.cur<0?firstVis():nextVis(S.cur,1);if(k>=0){playLine(k);reveal(k)}};
 const tog=(id,fn)=>$(id).addEventListener('click',()=>{const b=$(id),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);fn(on)});
 tog('#cont',on=>pref.set('cont',on?'1':'0'));
-tog('#hideId',on=>{document.body.classList.toggle('hid',on);for(const li of list.children)li.classList.remove('peek')});
-tog('#hideKo',on=>document.body.classList.toggle('hko',on));
 tog('#showPr',on=>{document.body.classList.toggle('hpr',!on);pref.set('pr',on?'1':'0')});
 tog('#prEdit',on=>{document.body.classList.toggle('pred',on);show('#prHint',on)});
 if(pref.get('pr','1')==='0'){$('#showPr').setAttribute('aria-pressed','false');document.body.classList.add('hpr')}

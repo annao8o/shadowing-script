@@ -161,7 +161,7 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   returns `fallback: true`, which the page mentions); model `settings.eleven_model` (default `eleven_flash_v2_5`, gets `language_code`).
   The page (`aiFill`) uploads each mp3 to the `audio` bucket and stores it as that line's `clip` with `ai:1`; voice = the
   line's first speaker's order. Fills lines with no own sound (`tts` sets, or `tts:1` lines); 구간 수정 has an AI 음성 choice
-  per line; ✨ AI 음성으로 저장 (new set) and ✨ AI 음성 만들기 (practice). Own clips play before machine voice, also in
+  per line (in `tts` sets the same toggle is called 멘트 소리: no start/end, no 전체 녹음 choice); ✨ AI 음성으로 저장 (new set) and ✨ AI 음성 만들기 (practice). Own clips play before machine voice, also in
   `tts` sets. Editing a `tts` set keeps clips by line text; if the set used AI voice, new lines are filled automatically.
   The DB test fakes ElevenLabs in the `http` stub; the mock has `tts_ai` (`sbmock.noai` = not configured).
 - Backup lives in 내 정보 (`#me`, no separate page): export takes every set the person can see in all spaces
