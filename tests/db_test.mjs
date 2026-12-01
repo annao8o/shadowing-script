@@ -50,6 +50,7 @@ begin
   if r.uri like 'https://api.elevenlabs.io/%' then
     if auth like '%bad%' then return row(401, 'application/json', null, '{"detail":{"status":"invalid_api_key"}}')::extensions.http_response; end if;
     if auth like '%quota%' then return row(401, 'application/json', null, '{"detail":{"status":"quota_exceeded"}}')::extensions.http_response; end if;
+    if auth like '%boom%' then raise exception 'Timeout was reached (key %)', auth; end if;
     if auth like '%free%' and r.uri like '%GmkWJneRwj7Dm7KM5NPf%' then return row(402, 'application/json', null, '{"detail":{"status":"paid_plan_required"}}')::extensions.http_response; end if;
     return row(200, 'application/json', null, jsonb_build_object('audio_base64', encode(convert_to(r.content::jsonb->>'text', 'UTF8'), 'base64'), 'alignment', null)::text)::extensions.http_response;
   end if;
@@ -292,6 +293,9 @@ check(fb.ok && fb.fallback === true && fb.why === 'paid_plan_required' && fbUris
 check(typeof (await q('select eleven_key from settings')) === 'string' && typeof (await q('select * from tts_uses')) === 'string', 'key and usage log not readable directly');
 for (let i = 0; i < 13; i++) await ai(bu.token, 'b'.repeat(300));
 check((await ai(bu.token, 'c'.repeat(300))).error === 'too_many' && (await ai(ja.token, 'c')).ok, 'daily limit per person (4000 characters)');
+await db.exec("reset role; update settings set eleven_key = 'boom-key' where id = 1; set role anon");
+const boom = await ai(ja.token, 'Halo');
+check(boom.error === 'ai_error' && boom.detail.includes('Timeout was reached') && !boom.detail.includes('boom-key'), 'a failed request says why, without the key');
 await db.exec("reset role; update settings set eleven_key = 'bad-key' where id = 1; set role anon");
 check((await ai(ja.token, 'Halo')).error === 'bad_key', 'a wrong key is reported');
 await db.exec("reset role; update settings set eleven_key = 'quota-key' where id = 1; set role anon");

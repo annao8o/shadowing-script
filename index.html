@@ -1513,7 +1513,7 @@ const AI_ERR={not_configured:'AI 음성이 아직 준비되지 않았어요. 사
 const aiText=t=>String(t||'').replace(/[\[(（][^\])）]*[\])）]/g,' ').replace(/\s+/g,' ').trim();
 async function aiSay(text,voice,lang){
   const {data,error}=await sb.rpc('tts_ai',{p_token:B.session,p_text:text,p_voice:voice,p_lang:langBase(lang||'id')});
-  if(error)throw{code:isAuthErr(error)?'auth':'net'};if(!data||data.error)throw{code:data?data.error:'ai_error'};
+  if(error)throw{code:isAuthErr(error)?'auth':/timeout|cancel/i.test(String(error.message||''))?'slow':'net',why:String(error.message||'').slice(0,80)};if(!data||data.error)throw{code:data?data.error:'ai_error',why:data?[data.status,data.detail].filter(Boolean).join(' '):''};
   const bin=atob(data.audio),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
   const f=new File([u],'line.mp3',{type:data.mime||'audio/mpeg'});f.fb=!!data.fallback;f.why=String(data.why||'').slice(0,80);return f}
 function aiNeed(set,segs){return segs.map((g,i)=>i).filter(i=>{const g=segs[i];return g&&!g.clip&&(set.tts||g.tts)})}
@@ -1528,7 +1528,7 @@ async function aiFill(set,only){
   const voiceOf=i=>Math.max(0,order.indexOf((spk[i]||[])[0]));
   const todo=only||aiNeed(set,segs);
   if(!todo.length){note('AI 음성으로 바꿀 멘트가 없어요. 녹음이 없는 멘트(기계 음성)만 바꿔요.');return}
-  aiBusy=true;let done=0,err=null,fb=0,why='';const made=new Map();const ui=()=>{if(open()){render();mark();voiceUI()}};
+  aiBusy=true;let done=0,err=null,fb=0,why='',ewhy='';const made=new Map();const ui=()=>{if(open()){render();mark();voiceUI()}};
   const save=()=>{set.segs=segs.map(segCopy);return patchSet(set,{segs:set.segs})};
   try{
     for(const i of todo){
@@ -1539,11 +1539,11 @@ async function aiFill(set,only){
       delete segs[i].tts;segs[i].clip=Object.assign({},c);done++;
       if(done%5===0)await save();
     }
-  }catch(e){err=e&&e.code||'ai_error'}
+  }catch(e){err=e&&e.code||'ai_error';ewhy=e&&e.why?String(e.why):''}
   aiBusy=false;aiNow=-1;
   if(done)await save();ui();
   if(open())setupView();
-  note(err?(done?`AI 음성 ${done}개를 만들었어요. 나머지는 만들지 못했어요: `:'')+(AI_ERR[err]||(err==='net'||err==='upload'?'인터넷 연결을 확인하고 다시 해 주세요.':'AI 음성을 만들지 못했어요. 잠시 뒤 다시 해 주세요.'))
+  note(err?(done?`AI 음성 ${done}개를 만들었어요. 나머지는 만들지 못했어요: `:'')+(AI_ERR[err]||(err==='slow'?'ElevenLabs 응답이 늦어서 멈췄어요. 다시 해 주세요.':err==='net'||err==='upload'?'인터넷 연결을 확인하고 다시 해 주세요.':'AI 음성을 만들지 못했어요. 잠시 뒤 다시 해 주세요.'))+(ewhy?` (이유: ${ewhy})`:'')
     :`AI 음성 ${done}개를 만들었어요. ▶로 들어 보세요.`+(fb?` ElevenLabs가 고른 목소리(BonaErwin)를 거절해서 기본 목소리로 만들었어요${why?` (이유: ${why})`:''}. 사이트에 넣은 키가 유료 플랜 계정의 키인지 확인해 주세요.`:''));
   if(err==='auth')logout(true);
 }
