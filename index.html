@@ -69,6 +69,12 @@ select{min-height:44px;border-radius:999px;border:1px solid var(--line);backgrou
 .opts label{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
 .opts select{min-height:34px;font-size:14px;padding:0 10px}
 .opts select.toc{flex:none;min-height:32px;max-width:46vw;border-radius:999px;font-size:13.5px;font-weight:700;padding:0 28px 0 12px;text-overflow:ellipsis}
+.addln{margin:6px 0 14px;padding:14px 16px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.addln h3{margin:0 0 2px;font-size:16px}.addln label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+.addln textarea.inp{padding:10px 12px;min-height:64px;resize:vertical;font:inherit}
+.alpr{min-height:22px;margin:6px 2px 0;color:var(--redink);font-weight:700;font-size:15px}
+.alopts{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0 4px}.alopts label{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.alopts select{min-height:40px;font-size:14px;padding:0 10px;max-width:62vw}
 .tg{position:relative;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:13.5px;font-weight:600}
 .tg::after,.sc::after{content:"";position:absolute;inset:-4px 0}
 .tg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -134,7 +140,7 @@ main.wrap{padding-top:10px}
 .askres .adel:hover,.askres .cp:hover{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
 body.offline #askBox{display:none!important}
 .offrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
-body.offline #inboxBtn,body.offline #meBtn,body.offline #meIcon,body.offline #trBtn,body.offline #guestNote,body.offline #guestHint,body.offline #leaveBox,body.offline #fLeaveRow,body.offline #aiBtn,body.offline #aiGo,body.offline .gear{display:none!important}
+body.offline #inboxBtn,body.offline #meBtn,body.offline #meIcon,body.offline #trBtn,body.offline #guestNote,body.offline #guestHint,body.offline #leaveBox,body.offline #fLeaveRow,body.offline #addLnBtn,body.offline #addLn,body.offline #aiBtn,body.offline #aiGo,body.offline .gear{display:none!important}
 .note{margin:16px 0 0;padding:10px 14px;border-radius:12px;background:var(--rose);font-size:14px;position:sticky;top:8px;z-index:6;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .sets{list-style:none;margin:12px 0 24px;padding:0;display:grid;gap:8px}
 .set{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;width:100%;text-align:start}
@@ -472,9 +478,26 @@ body.pred .pre{display:block}
       <button class="tg" id="edit" aria-pressed="false">구간 수정</button>
       <button class="tg hidden" id="spkEdit" aria-pressed="false">화자 지정</button>
       <button class="tg hidden" id="prEdit" aria-pressed="false">발음 수정</button>
+      <button class="tg hidden" id="addLnBtn" aria-pressed="false">＋ 멘트 추가</button>
       <button class="tg hidden" id="aiBtn">✨ AI 음성 만들기</button>
     </div>
     <p class="hint hidden" id="editHint"><span id="editHintT">시작·끝을 조정하면 바뀐 부분을 바로 들려주고 자동 저장합니다.</span> <span id="stepW">조정 단위 <select id="step" style="min-height:36px;font-size:14px"><option value="0.1">0.1초</option><option value="0.5">0.5초</option></select></span></p>
+    <div class="addln hidden" id="addLn" role="group" aria-labelledby="alH">
+      <h3 id="alH">멘트 추가</h3>
+      <div id="alKoW"><label class="f" for="alKo">한국어로 적기</label>
+      <textarea id="alKo" class="inp" rows="2" maxlength="300" placeholder="예: 스티커 받아 가세요!"></textarea>
+      <div class="row"><button class="btn" id="alTr">인도네시아어로 바꾸기</button></div></div>
+      <label class="f" for="alT" id="alTL">인도네시아어</label>
+      <input id="alT" class="inp" maxlength="300" autocomplete="off" placeholder="번역 결과가 여기에 들어와요. 직접 적어도 돼요.">
+      <div class="alpr" id="alPr" aria-live="polite"></div>
+      <div class="alopts">
+        <label>위치 <select id="alPos"></select></label>
+        <label>화자 <select id="alSp"></select></label>
+        <label>소리 <select id="alVo"><option value="ai">AI 음성</option><option value="tts">기계 음성</option></select></label>
+      </div>
+      <div class="row"><button class="btn main" id="alGo">이 자리에 추가</button><button class="btn" id="alNo">취소</button></div>
+      <div id="alMsg" class="bkmsg" role="status"></div>
+    </div>
     <p class="hint hidden" id="prHint">한글 발음은 자동으로 만들어져요. 어색한 줄은 고쳐 쓰면 저장되고, 비우면 자동 발음으로 돌아가요.</p>
     <p class="hint hidden" id="spkHint">멘트마다 아래 화자 버튼을 눌러 지정하세요. 여러 명을 함께 고를 수 있고, 다시 누르면 빠져요. ‘+ 새 화자’로 이름을 추가할 수 있어요.</p>
     <div class="spkbar hidden" id="spkBar" role="group" aria-label="화자별 보기"></div>
@@ -1207,7 +1230,7 @@ function setupView(){
   if(pressed('#spkEdit')&&!mod)$('#spkEdit').click();
   $('#wave').style.height=S.tts?'64px':'';
   if(S.tts){$('#wEmpty').textContent='';show('#wEmpty',true);cv.classList.add('hidden')}
-  tocUI();loadVoices();render();mark();
+  tocUI();addLnUI();loadVoices();render();mark();
 }
 
 // 소제목(## 줄)으로 이동: 위쪽 고정 줄의 목차에서 고르면 그 소제목으로 스크롤하고, 스크롤하면 지금 구간이 표시돼요
@@ -1220,6 +1243,67 @@ $('#toc').onchange=()=>{const v=$('#toc').value;const el=v===''?null:list.queryS
   if(!el){scrollTo({top:0,behavior:'smooth'});return}
   const t=$('.opts.tgs'),h=t?t.getBoundingClientRect().height:0;scrollTo({top:el.getBoundingClientRect().top+scrollY-h-8,behavior:'smooth'})};
 let tocT=0;addEventListener('scroll',()=>{if(!tocT)tocT=setTimeout(()=>{tocT=0;tocSync()},120)},{passive:true});
+/* ---------- add a line in the practice view ----------
+   Korean in -> DeepL (translate_ko) -> the set's language, Hangul pronunciation shown live; the new line goes into the
+   script right after the chosen line (as "speaker: text | | 뜻", one item whatever the split mode), every other line keeps
+   its segment, speaker and pronunciation, and the new line gets machine voice or an AI clip (aiFill). */
+function addLnUI(){const ok=!!S.set&&canModify(S.set)&&!B.offline;show('#addLnBtn',ok);if(!ok)addLnClose()}
+function addLnClose(){show('#addLn',false);$('#addLnBtn').setAttribute('aria-pressed','false')}
+function addLnOpen(){
+  const lang=S.lang||'id',ln=langName(lang),canTr=B.remote&&!!DL[lang],canAi=B.remote&&!!B.session;
+  show('#alKoW',canTr);$('#alTr').textContent=ln+'로 바꾸기';$('#alTL').textContent=ln;
+  const at=S.cur>=0?S.cur:S.items.length-1;
+  $('#alPos').innerHTML='<option value="-1">맨 앞에</option>'+S.items.map((it,i)=>`<option value="${i}">${i+1}번 다음 · ${esc(it.t.length>16?it.t.slice(0,16)+'…':it.t)}</option>`).join('');
+  $('#alPos').value=String(at);
+  const sp=speakers();$('#alSp').innerHTML='<option value="">화자 없음</option>'+sp.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  const prev=(S.spk[at]||[])[0]||'';$('#alSp').value=sp.length===2&&prev?sp.find(n=>n!==prev):'';
+  $('#alVo').querySelector('[value="ai"]').disabled=!canAi;
+  $('#alVo').value=canAi&&(S.tts||S.segs.some(g=>g.clip&&g.clip.ai)||!SY)?'ai':'tts';
+  $('#alMsg').textContent='';show('#addLn',true);$('#addLnBtn').setAttribute('aria-pressed','true');
+  alPrev();const t=$('.opts.tgs'),h=t?t.getBoundingClientRect().height:0;
+  scrollTo({top:$('#addLn').getBoundingClientRect().top+scrollY-h-8,behavior:'smooth'});
+  setTimeout(()=>(canTr?$('#alKo'):$('#alT')).focus({preventScroll:true}),350)}
+function alPrev(){const t=$('#alT').value.trim();$('#alPr').textContent=t&&AUTO_PR.includes(S.lang)?pronounce(t):''}
+$('#alT').addEventListener('input',alPrev);
+$('#addLnBtn').onclick=()=>{if($('#addLn').classList.contains('hidden'))addLnOpen();else addLnClose()};
+$('#alNo').onclick=()=>{addLnClose();$('#alKo').value='';$('#alT').value='';alPrev()};
+$('#alTr').onclick=async()=>{
+  const ko=$('#alKo').value.trim();if(!ko){$('#alMsg').textContent='한국어 문장을 적어 주세요.';$('#alKo').focus();return}
+  $('#alTr').disabled=true;$('#alMsg').textContent='번역하는 중…';
+  try{const {data,error}=await sb.rpc('translate_ko',{p_token:B.session||null,p_text:ko,p_target:DL[S.lang]});
+    if(error||!data){$('#alMsg').textContent='번역하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.';return}
+    if(data.error){if(data.error==='auth'){logout(true);return}$('#alMsg').textContent=ASK_ERR[data.error]||'번역하지 못했어요. 잠시 뒤 다시 해 주세요.';return}
+    $('#alT').value=data.text;alPrev();$('#alMsg').textContent='번역했어요. 필요하면 고친 뒤 ‘이 자리에 추가’를 눌러 주세요.'}
+  catch(e){$('#alMsg').textContent='번역하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.'}
+  finally{$('#alTr').disabled=false}};
+$('#alGo').onclick=async()=>{
+  const set=S.set;if(!set||!canModify(set))return;
+  const t=$('#alT').value.replace(/[|\t\r\n]+/g,' ').replace(/^#+/,'').trim(),ko=$('#alKo').value.replace(/[|\t\r\n]+/g,' ').trim();
+  if(!t){$('#alMsg').textContent=langName(S.lang)+' 문장을 넣어 주세요. 한국어로 적고 ‘바꾸기’를 눌러도 돼요.';$('#alT').focus();return}
+  const sp=$('#alSp').value,after=+$('#alPos').value,useAi=$('#alVo').value==='ai';
+  if(!useAi&&!SY){$('#alMsg').textContent='이 브라우저는 기계 음성을 지원하지 않아요. AI 음성을 골라 주세요.';return}
+  const ord=set.fmt===2?'pk':'kp',mode=set.mode||'auto',old=S.items;
+  const lines=String(set.script||'').replace(/\r/g,'').split('\n');
+  const sent=mode==='sentence'||(mode==='auto'&&lines.filter(l=>l.trim()&&l.trim()[0]!=='#').length<2),m1=sent?'sentence':'line';
+  // the raw line that holds item `target`: new line goes before it (맨 앞에) or after it
+  const target=Math.max(0,after);let L=-1;
+  for(let k=0;k<lines.length&&L<0;k++){const x=lines[k].trim();if(!x||x[0]==='#')continue;if(parseScript(lines.slice(0,k+1).join('\n'),m1,ord).length>target)L=k}
+  const row=((sp?sp+': ':'')+t+(ord==='pk'?' | | '+ko:' | '+ko+' |')).trimEnd();
+  if(L<0)lines.push(row);else lines.splice(after<0?L:L+1,0,row);
+  const script=lines.join('\n'),items=parseScript(script,m1,ord);
+  if(items.length!==old.length+1){$('#alMsg').textContent='이 자리에는 넣을 수 없어요. 다른 위치를 골라 주세요.';return}
+  let p=0;while(p<old.length&&items[p].t===old[p].t)p++;
+  stop();S.paused=null;$('#alGo').disabled=true;
+  const prevE=p>0&&S.segs[p-1]?+S.segs[p-1].e||0:0;
+  const segs=S.segs.map(segCopy);segs.splice(p,0,set.tts?{s:0,e:0}:{s:prevE,e:prevE,tts:1});
+  const spk=S.spk.map(a=>a.slice());spk.splice(p,0,spkList(sp));const pr=S.pr.slice();pr.splice(p,0,'');
+  const patch={script,segs,spk:spk.map(spkOut),pr};if(mode==='auto'&&sent)patch.mode='sentence';
+  try{await patchSet(set,patch)}catch(e){}
+  Object.assign(set,patch,{segs:segs.map(segCopy)});
+  S.items=items;S.notes=items.notes||[];S.segs=segs;S.spk=spk;S.pr=pr;S.cur=p;
+  $('#alGo').disabled=false;$('#alKo').value='';$('#alT').value='';addLnClose();setupView();
+  const li=list.querySelector(`li.ln[data-i="${p}"]`);if(li){const tb=$('.opts.tgs'),h=tb?tb.getBoundingClientRect().height:0;scrollTo({top:li.getBoundingClientRect().top+scrollY-h-12,behavior:'smooth'})}
+  if(useAi)aiFill(set,[p]);else note(`${p+1}번에 멘트를 추가했어요. 기계 음성으로 읽어요.`)};
 const autoPr=i=>S.items[i].pr||(AUTO_PR.includes(S.lang)?pronounce(S.items[i].t):'');
 const prOf=i=>S.pr[i]||autoPr(i);
 let prT=0;const savePr=()=>{clearTimeout(prT);prT=setTimeout(()=>S.set&&patchSet(S.set,{pr:S.pr.slice()}),500)};
