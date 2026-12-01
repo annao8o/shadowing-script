@@ -1555,9 +1555,8 @@ async function aiFill(set,only){
 function voiceUI(){
   const mod=!!S.set&&canModify(S.set),left=S.set?aiNeed(S.set,S.segs).length:0;
   show('#voiceL',S.segs.some((g,i)=>i<S.items.length&&!g.clip&&(S.tts||g.tts)));
-  const redo=!left&&S.segs.some((g,i)=>i<S.items.length&&g.clip&&g.clip.ai);
-  show('#aiBtn',mod&&B.remote&&!!B.session&&!B.offline&&(left>0||redo));$('#aiBtn').dataset.redo=redo?'1':'';
-  $('#aiBtn').textContent=redo?'↻ AI 음성 다시 만들기':`✨ AI 음성 만들기 (${left}줄)`;$('#aiBtn').disabled=aiBusy;
+  show('#aiBtn',mod&&B.remote&&!!B.session&&!B.offline&&left>0);
+  $('#aiBtn').textContent=`✨ AI 음성 만들기 (${left}줄)`;$('#aiBtn').disabled=aiBusy;
 }
 // a line's own recording: record in the browser or pick a file; uploaded like any recording, kept in segs[i].clip
 let lineRec=null;
@@ -1675,9 +1674,7 @@ $('#voice').onchange=()=>{pref.set('voice.'+(S.lang||'id'),$('#voice').value);if
 $('#go').onclick=()=>EDIT?saveEdit():saveForm(false);
 $('#ttsGo').onclick=()=>saveForm(true);
 $('#aiGo').onclick=()=>saveForm('ai');
-$('#aiBtn').onclick=()=>{if(!S.set)return;if(!$('#aiBtn').dataset.redo){aiFill(S.set);return}
-  const idx=S.segs.map((g,i)=>i).filter(i=>i<S.items.length&&S.segs[i].clip&&S.segs[i].clip.ai);
-  if(confirm(`AI 음성 멘트 ${idx.length}개를 지금 목소리로 다시 만들어요. ElevenLabs 크레딧을 다시 써요. 할까요?`))aiFill(S.set,idx)};
+$('#aiBtn').onclick=()=>S.set&&aiFill(S.set);
 $('#addBtn').onclick=()=>{if(B.remote&&!B.session){showAuth('대본을 추가하려면 로그인해 주세요. 처음이면 회원가입을 눌러 주세요.','add');return}openForm()};
 $('#cancel').onclick=()=>{if(EDIT){EDIT=null;clearForm();msg('')}goLib()};
 $('#backBtn').onclick=goLib;
