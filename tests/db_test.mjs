@@ -155,6 +155,11 @@ await one('select update_set($1,$2,$3::jsonb)', [inF, ja.token, JSON.stringify({
 check(!(await ids(bu.token)).includes('in folder'), 'public set inside a private folder is hidden from other members');
 check((await ids(ja.token)).includes('in folder'), 'owner still sees it');
 check(await fnames(bu.token) === '' && await fnames(ja.token) === '여행 회화', 'private folder listed only for owner');
+const admSets = async (t, k) => (await one('select list_sets($1,null,$2)', [t, k])).map((r) => r.title);
+check((await admSets(cy.token, ADMIN)).includes('priv') && (await admSets(cy.token, ADMIN)).includes('in folder'), 'admin key sees every set, even private ones in other spaces');
+check(!(await admSets(cy.token, 'wrong')).includes('priv') && !(await admSets(null, ADMIN)).includes('priv'), 'wrong key or signed out: no extra sets');
+check((await one('select list_folders($1,null,$2)', [cy.token, ADMIN])).some((f) => f.title === '여행 회화'), 'admin key sees every folder');
+check((await one('select list_folders($1,null,$2)', [cy.token, 'wrong'])).every((f) => f.title !== '여행 회화'), 'wrong key sees no private folder');
 const buSet = await mk('budi set', 'public', {}, bu.token);
 check(String(await q('select update_set($1,$2,$3::jsonb)', [buSet, bu.token, JSON.stringify({ folder_id: fo })])).includes('bad_folder'), "cannot put a set into someone else's folder");
 const foOther = (await newFolder(ja.token, 'other space folder', 'public', S2)).id;

@@ -740,7 +740,7 @@ const inFolder=s=>s.folder&&fOf(s.folder)?s.folder:null;
 const kindOf=s=>{const f=s&&s.folder&&fOf(s.folder);return f?(f.kind==='talk'?'talk':'script'):(s&&s.kind==='talk'?'talk':'script')};
 const visTxt=(v,n)=>v==='private'?'비공개':v==='partial'?`일부 공개 ${n||0}명`:'전체 공개';
 const canModify=set=>!B.offline&&!!set&&(B.admin||(!!B.me&&set.uid===B.me));
-const whoOf=s=>!B.remote?'':s.uid&&s.uid===B.me?'<span class="mine">내 세트</span>'+(inFolder(s)?'':s.visibility==='private'?' · 비공개':s.visibility==='partial'?` · 일부 공개 ${s.shareCount||0}명`:'')+' · ':(s.sharedWithMe?'공유받음 · ':'')+(s.author?esc(s.author)+' · ':'');
+const whoOf=s=>!B.remote?'':s.uid&&s.uid===B.me?'<span class="mine">내 세트</span>'+(inFolder(s)?'':s.visibility==='private'?' · 비공개':s.visibility==='partial'?` · 일부 공개 ${s.shareCount||0}명`:'')+' · ':(s.sharedWithMe?'공유받음 · ':'')+(s.author?esc(s.author)+' · ':'')+(B.admin&&!inFolder(s)&&s.visibility==='private'?'비공개 · ':B.admin&&!inFolder(s)&&s.visibility==='partial'&&!s.sharedWithMe?'일부 공개 · ':'');
 
 /* ---------- local fallback storage (this browser only) ---------- */
 function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('naskah',2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('kv'))r.result.createObjectStore('kv')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
@@ -804,7 +804,7 @@ async function load(){
   if(loading)return;loading=true;
   try{
     const tok=B.session||null;
-    const [{data,error},fr,sr,pr]=await Promise.all([sb.rpc('list_sets',{p_token:tok}),sb.rpc('list_folders',{p_token:tok}),sb.rpc('list_spaces',{p_token:tok}),sb.rpc('list_pins')]);
+    const [{data,error},fr,sr,pr]=await Promise.all([sb.rpc('list_sets',{p_token:tok,p_admin:tok?adminArg():null}),sb.rpc('list_folders',{p_token:tok,p_admin:tok?adminArg():null}),sb.rpc('list_spaces',{p_token:tok}),sb.rpc('list_pins')]);
     if(pr&&!pr.error&&pr.data&&typeof pr.data==='object'&&!Array.isArray(pr.data)&&!pinSaving){B.pins=pr.data;pref.set('pins',JSON.stringify(pr.data))}
     if(error){if(isAuthErr(error)){loading=false;logout(true);return}throw error}
     if(B.offline)leaveOffline();
@@ -1049,7 +1049,7 @@ $('#askRes').addEventListener('click',async e=>{const d=e.target.closest('button
 
 /* ---------- library view ---------- */
 function folderInfo(f){const own=myFolder(f),n=B.lib.filter(x=>x.folder===f.id).length;
-  return (own?'내 폴더 · '+visTxt(f.visibility,f.share_count):[f.shared_with_me?'공유받음':'',f.owner_name||''].filter(Boolean).join(' · '))+' · 스크립트 '+n+'개'}
+  return (own?'내 폴더 · '+visTxt(f.visibility,f.share_count):[f.shared_with_me?'공유받음':'',f.owner_name||'',B.admin&&f.visibility!=='public'&&!f.shared_with_me?visTxt(f.visibility).replace(/ \d+명$/,''):''].filter(Boolean).join(' · '))+' · 스크립트 '+n+'개'}
 // row extras: 📌 for the admin; group p = pinned / o = own order (cards are dragged with a long press)
 function rowBits(k,title,pin,cfg){const g=pin?'p':'o',pn=canPin();
   return{attrs:` class="${[cfg?'cfg':'',pn?'pn':''].filter(Boolean).join(' ')}" data-k="${esc(k)}" data-g="${g}"`,
@@ -1057,7 +1057,7 @@ function rowBits(k,title,pin,cfg){const g=pin?'p':'o',pn=canPin();
     badge:pin&&!pn?PINB:''}}
 function folderRow(f,pin){const own=myFolder(f),n=B.lib.filter(x=>x.folder===f.id).length,R=rowBits('f:'+f.id,f.title,pin,own);
   const who=own?'<span class="mine">내 폴더</span>':[f.shared_with_me?'공유받음':'',esc(f.owner_name||'')].filter(Boolean).join(' · ');
-  const meta=[own?esc(visTxt(f.visibility,f.share_count)):'','스크립트 '+n+'개'].filter(Boolean).map(x=>`<span class="nw">${x}</span>`).join(' · ')+(OFF.folders[f.id]?' · <span class="offb nw">오프라인</span>':'');
+  const meta=[own?esc(visTxt(f.visibility,f.share_count)):B.admin&&f.visibility!=='public'&&!f.shared_with_me?visTxt(f.visibility).replace(/ \d+명$/,''):'','스크립트 '+n+'개'].filter(Boolean).map(x=>`<span class="nw">${x}</span>`).join(' · ')+(OFF.folders[f.id]?' · <span class="offb nw">오프라인</span>':'');
   return `<li${R.attrs}><button class="set" data-fid="${esc(f.id)}"><span class="fic"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${FOLDER}</svg></span><span class="tt"><b>${R.badge}${esc(f.title)}</b>${who?`<small>${who}</small>`:''}<small class="m2 one">${meta}</small></span><span class="go gr"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">${CHEV}</svg></span></button>${own?`<button class="gear" data-fcfg="${esc(f.id)}" aria-label="‘${esc(f.title)}’ 폴더 설정" title="폴더 설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${GEAR}</svg></button>`:''}${R.pin}</li>`}
 function setRow(s,pin){const its=parseScript(s.script,s.mode||'auto');const sp=new Set((s.spk&&s.spk.length===its.length?s.spk:its.map(i=>i.sp)).flatMap(spkList));
   const who=whoOf(s),cfg=canModify(s),R=rowBits('s:'+s.id,s.title||'제목 없음',pin,cfg);
