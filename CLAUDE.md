@@ -164,14 +164,15 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   per line (in `tts` sets the same toggle is called 멘트 소리: no start/end, no 전체 녹음 choice); ✨ AI 음성으로 저장 (new set) and ✨ AI 음성 만들기 (practice). Own clips play before machine voice, also in
   `tts` sets. Editing a `tts` set keeps clips by line text; if the set used AI voice, new lines are filled automatically.
   The DB test fakes ElevenLabs in the `http` stub; the mock has `tts_ai` (`sbmock.noai` = not configured).
-- ＋ 멘트 추가 (practice view, `canModify`) toggles `S.addMode`: `render` puts a `+` (`li.gap`, `data-gap` = insert after
-  that index, -1 = before the first line, placed right after each line so it lands before the next notes) between lines;
-  tapping one sets `S.addAt` and `render` moves the `#addLn` panel into that `li.alslot` (it lives in `#addLnHome` otherwise).
-  The panel: Korean -> `translate_ko` into the set's language (`DL`), live `pronounce`
-  preview; the row `speaker: text | | 뜻` (or `| 뜻 |` for old `kp` sets, so it is one item in any split mode) is put
-  after the raw line holding the chosen item; segs/spk/pr get one entry spliced in at the new index (found by comparing
-  old and new items), a recorded set gets `{s:e,e:e,tts:1}`, then `aiFill(set,[p])` when AI voice is chosen. An `auto`
-  set that was split by sentence is saved as `sentence` so the extra line does not change how it splits.
+- ✎ 대본 편집 (practice view, `canModify`) toggles `S.addMode`: `render` adds a `+` (`li.gap`, `data-gap` = insert after
+  that index, -1 = first; placed right after each line so it lands before the next notes) and ✎/🗑 on lines (`data-lnop`)
+  and notes (`data-ntop`). `S.al` = `{type:'add',at}` | `{type:'ln',i}` | `{type:'nt',n}`; `render` moves the `#addLn` panel
+  into that `li.alslot` (it lives in `#addLnHome` otherwise). Kinds: line / `## ` title / `# ` memo. Lines are written as
+  `speaker: text | 발음 | 뜻` (`| 뜻 | 발음` for old `kp` sets) so they are one item in any split mode; `explode` first splits
+  a raw line holding several sentences into one row per item. `commitScript` saves script + segs/spk/pr spliced to match
+  (other lines keep their sound) and pins `mode` for `auto` sets. Sound: AI (`aiFill`), machine voice, an uploaded file
+  (`attachClip`) or, when editing, keep (an AI line whose text changed is redone). Notes map to raw lines by order (`rawNote`).
+  Don't call a class `del` (that's the page-bottom button row style).
 - Backup lives in 내 정보 (`#me`, no separate page): export takes every set the person can see in all spaces
   (`B.rawSets`, trash included, with `kind`); import skips scripts already in any space and adds the rest to the current space.
 - Backups use `app: 'latihan-naskah'` in the JSON — keep that id so older backups still import.
