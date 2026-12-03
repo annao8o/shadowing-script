@@ -1363,7 +1363,7 @@ $('#vcRedo').onclick=()=>{const idx=vcRedoIdx();if(!idx.length||!S.set)return;
   if(!confirm(`목소리를 바꾼 화자의 AI 음성 멘트 ${idx.length}개를 다시 만들어요. ElevenLabs 크레딧을 다시 써요. 할까요?`))return;
   const set=S.set;aiFill(set,idx).then(()=>{if(S.set===set){S.vcChanged=new Set();vcRedoUI()}})};
 $('#alFile').onchange=e=>{alFileObj=e.target.files[0]||null;alFileUI()};
-$('#addLnBtn').onclick=()=>addLnMode(!S.addMode);
+$('#addLnBtn').onclick=()=>keepView(()=>addLnMode(!S.addMode));
 $('#alNo').onclick=()=>{addLnClose();$('#alKo').value='';$('#alT').value='';$('#alNt').value='';alPrev()};
 $('#alTr').onclick=async()=>{
   const ko=$('#alKo').value.trim();if(!ko){$('#alMsg').textContent='한국어 문장을 적어 주세요.';$('#alKo').focus();return}
@@ -1878,7 +1878,14 @@ list.addEventListener('click',ev=>{
 $('#pp').onclick=()=>{if(S.playing){pausePlay();return}if(!ready())return;if(S.paused&&S.paused.cur===S.cur&&visible(S.cur)){resume();return}playLine(S.cur>=0&&visible(S.cur)?S.cur:firstVis())};
 $('#prev').onclick=()=>{if(!ready())return;const k=S.cur<0?firstVis():nextVis(S.cur,-1);if(k>=0){playLine(k);reveal(k)}};
 $('#next').onclick=()=>{if(!ready())return;const k=S.cur<0?firstVis():nextVis(S.cur,1);if(k>=0){playLine(k);reveal(k)}};
-const tog=(id,fn)=>$(id).addEventListener('click',()=>{const b=$(id),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);fn(on)});
+// Keep the line the person was looking at (the playing one if on screen, else the one nearest the middle) in the same place on screen when a toggle re-lays out the list.
+function keepView(fn){const bar=$('.opts.tgs'),top=bar?Math.max(0,bar.getBoundingClientRect().bottom):0;if($('#list').getBoundingClientRect().top>top){fn();return} // list not scrolled under the bar yet: leave the page as is
+  const lis=[...$('#list').querySelectorAll('li.ln')];
+  const seen=li=>{const r=li.getBoundingClientRect();return r.height>0&&r.bottom>top+4&&r.top<innerHeight};
+  const bb=$('#bar'),bot=bb&&!bb.classList.contains('hidden')?bb.getBoundingClientRect().top:innerHeight,mid=(top+bot)/2,dist=li=>{const r=li.getBoundingClientRect();return Math.abs((r.top+r.bottom)/2-mid)};
+  const cur=lis.find(li=>+li.dataset.i===S.cur&&seen(li)),a=cur||lis.filter(seen).sort((p,q)=>dist(p)-dist(q))[0],i=a&&a.dataset.i,y=a&&a.getBoundingClientRect().top;
+  fn();if(a==null)return;const b=$('#list').querySelector(`li.ln[data-i="${i}"]`);if(b){const d=b.getBoundingClientRect().top-y;if(Math.abs(d)>1)scrollBy(0,d)}}
+const tog=(id,fn)=>$(id).addEventListener('click',()=>{const b=$(id),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);keepView(()=>fn(on))});
 tog('#cont',on=>pref.set('cont',on?'1':'0'));
 tog('#showPr',on=>{document.body.classList.toggle('hpr',!on);pref.set('pr',on?'1':'0')});
 tog('#prEdit',on=>{document.body.classList.toggle('pred',on);show('#prHint',on)});

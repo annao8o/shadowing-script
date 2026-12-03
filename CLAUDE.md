@@ -178,6 +178,9 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   (other lines keep their sound) and pins `mode` for `auto` sets. Sound: AI (`aiFill`), machine voice, an uploaded file
   (`attachClip`) or, when editing, keep (an AI line whose text changed is redone). Notes map to raw lines by order (`rawNote`).
   Don't call a class `del` (that's the page-bottom button row style).
+- Toggles in the practice view (`tog(...)` buttons such as 구간 수정 / 화자 지정 / 발음 표시, and ✎ 대본 편집) run through `keepView`: the
+  playing line if on screen, else the line nearest the middle, stays at the same height on screen after the re-layout. Nothing
+  moves while the list hasn't been scrolled under the sticky toggle row yet.
 - Swipe back (`/* ---------- swipe back`): a right swipe (touch, ≥90px, mostly horizontal) presses the current screen's own back
   button (`swTarget`: practice → closes the add/edit panel or 🎙 panel first, else `#backBtn`; forms/trash/me/spaces/auth → their
   cancel/close; a folder → `#fBack`; the top list → nothing). Ignored when it starts in inputs, the canvas, the add panel or a
