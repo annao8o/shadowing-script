@@ -178,6 +178,11 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   (other lines keep their sound) and pins `mode` for `auto` sets. Sound: AI (`aiFill`), machine voice, an uploaded file
   (`attachClip`) or, when editing, keep (an AI line whose text changed is redone). Notes map to raw lines by order (`rawNote`).
   Don't call a class `del` (that's the page-bottom button row style).
+- Swipe back (`/* ---------- swipe back`): a right swipe (touch, ≥90px, mostly horizontal) presses the current screen's own back
+  button (`swTarget`: practice → closes the add/edit panel or 🎙 panel first, else `#backBtn`; forms/trash/me/spaces/auth → their
+  cancel/close; a folder → `#fBack`; the top list → nothing). Ignored when it starts in inputs, the canvas, the add panel or a
+  horizontally scrollable box, and while a card drag is on. `#setup`/`#fldForm` with typed changes (`swDirty`) ask first.
+  `#swBack` is the arrow that follows the finger.
 - 대본 내려받기 (`#dlBtn`, practice view bottom, anyone who can see the set): `scriptText()` writes the script as shown
   (notes, first speaker, `prOf` pronunciation, 뜻) as `speaker: text | 발음 | 뜻` lines into a UTF-8 .txt via `saveFile`.
 - Backup lives in 내 정보 (`#me`, no separate page): export takes every set the person can see in all spaces

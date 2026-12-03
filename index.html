@@ -309,9 +309,12 @@ body.pred .pre{display:block}
 .guide ul{margin:6px 0 10px;padding-left:18px;color:var(--mute)}
 .guide li{margin:3px 0}.guide li b{color:var(--ink)}
 .guide code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:13px}
+#swBack{position:fixed;left:0;top:50%;z-index:60;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:22px;font-weight:700;pointer-events:none;opacity:0;transform:translate(-60px,-50%);transition:opacity .12s}
+#swBack.go{background:var(--red);color:#fff}
 </style>
 </head>
 <body>
+<div id="swBack" aria-hidden="true">←</div>
 <header class="top"><div class="wrap">
   <div class="toprow"><h1><a href="./" id="homeLink"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#141414" d="M10.4 2.5h3.2v5.4H19v3.2h-5.4v10.4h-3.2V11.1H5V7.9h5.4z"/></svg></span>The Black Cross</a></h1><button class="spbtn hidden" id="spBtn" aria-label="공간 이동"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg><span id="spName">공간</span><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button></div>
   <div class="tabrow"><nav class="mtabs hidden" id="mtabs" aria-label="메뉴"><button type="button" id="tabLib" aria-current="page">대본</button><button type="button" id="tabTalk">회화</button></nav><div class="hdrme"><span id="hello"></span><button class="meic hidden" id="meIcon" aria-label="내 정보" title="내 정보"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.14-2.88 9.95 9.95 0 0 1 12.28 0A8 8 0 0 1 12 20z"/></svg></button><button class="btn hidden" id="meBtn">로그인</button></div></div>
@@ -1212,7 +1215,7 @@ $('#sets').addEventListener('click',e=>{
   const fg=e.target.closest('.gear[data-fcfg]');if(fg){openFolderForm(fOf(fg.dataset.fcfg));return}
   const g=e.target.closest('.gear[data-cfg]');if(g){const s=B.lib.find(x=>x.id===g.dataset.cfg);if(s)openEdit(s);return}
   const fb=e.target.closest('.set[data-fid]');if(fb){B.folder=fb.dataset.fid;renderLib();scrollTo(0,0);return}const b=e.target.closest('.set');if(!b)return;const s=B.lib.find(x=>x.id===b.dataset.id);if(s)openSet(s)});
-function goLib(){stop();S.set=null;S.cur=-1;show('#practice',false);show('#setup',false);show('#fldForm',false);show('#spaces',false);show('#trash',false);show('#me',false);show('#auth',false);show('#lib',true);show('#bar',false);
+function goLib(){swDirty.clear();stop();S.set=null;S.cur=-1;show('#practice',false);show('#setup',false);show('#fldForm',false);show('#spaces',false);show('#trash',false);show('#me',false);show('#auth',false);show('#lib',true);show('#bar',false);
   S.pk=null;$('#wave').style.height='';show('#wEmpty',true);$('#wEmpty').textContent='';cv.classList.add('hidden');renderLib()}
 
 /* ---------- open a set ---------- */
@@ -2188,6 +2191,35 @@ $('#rsGo').onclick=async()=>{
   const {data,error}=await sb.rpc('admin_reset_password',{p_token:B.session,p_admin:B.adminKey,p_login:id,p_new:pw});
   if(error||!data||data.error){meMsg(AUTH_ERR[(data||{}).error]||'바꾸지 못했어요.');return}
   $('#rsId').value='';$('#rsPw').value='';meMsg(`${id}의 비밀번호를 새로 정했어요. 그 사람에게 새 비밀번호를 알려 주세요.`)};
+
+/* ---------- swipe back ---------- */
+// Swipe right (touch) = the screen's own back button. Forms with typed changes ask first.
+const swDirty=new Set();
+['#setup','#fldForm'].forEach(q=>$(q).addEventListener('input',()=>swDirty.add(q)));
+function swTarget(){const vis=q=>!$(q).classList.contains('hidden');
+  if(vis('#practice')){
+    if(S.al&&!$('#addLn').classList.contains('hidden'))return{b:'#alNo',ask:['#alKo','#alT','#alNt'].some(q=>$(q).value.trim())};
+    if(vis('#vcPanel'))return{f:vcClose};return{b:'#backBtn'}}
+  for(const [sec,b] of [['#setup','#cancel'],['#fldForm','#fldCancel'],['#trash','#trBack'],['#me','#meClose'],['#spaces','#spClose'],['#auth','#authBack']])
+    if(vis(sec))return{b,ask:swDirty.has(sec)};
+  if(vis('#lib')&&vis('#fBack'))return{b:'#fBack'};return null}
+function swBack(){const t=swTarget();if(!t)return false;
+  if(t.ask&&!confirm('적은 내용이 저장되지 않아요. 나갈까요?'))return true;
+  swDirty.clear();if(t.f)t.f();else $(t.b).click();return true}
+{let sw=null;const ind=$('#swBack');
+  const skip=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){
+    if(n.matches('input,textarea,select,[contenteditable],canvas,.alslot,#addLn,.seged'))return true;
+    if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return true}return false};
+  const reset=()=>{sw=null;ind.style.opacity='0';ind.style.transform='translate(-60px,-50%)'};
+  addEventListener('touchstart',e=>{sw=null;if(e.touches.length!==1||drag||hold||!swTarget()||skip(e.target))return;
+    const p=e.touches[0];sw={x:p.clientX,y:p.clientY,t:Date.now(),on:false}},{passive:true});
+  addEventListener('touchmove',e=>{if(!sw)return;const p=e.touches[0],dx=p.clientX-sw.x,dy=Math.abs(p.clientY-sw.y);
+    if(!sw.on){if(dy>14&&dy>dx){sw=null;return}if(dx>14&&dx>dy*1.5)sw.on=true;else return}
+    if(drag||hold){reset();return}
+    const k=Math.max(0,Math.min(1,dx/90));sw.dx=dx;ind.style.top=sw.y+'px';ind.style.opacity=String(k);
+    ind.style.transform=`translate(${-60+k*72}px,-50%) scale(${.7+k*.3})`;ind.classList.toggle('go',k>=1)},{passive:true});
+  addEventListener('touchend',()=>{const s=sw;reset();if(s&&s.on&&s.dx>=90&&!drag)swBack()},{passive:true});
+  addEventListener('touchcancel',reset,{passive:true})}
 
 /* ---------- start ---------- */
 $('#homeLink').addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();afterLogin='';EDIT=null;FED=null;B.folder=null;goLib();scrollTo(0,0)});
