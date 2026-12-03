@@ -159,6 +159,11 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   `audio_base64` (JSON, so no binary through pgsql-http). `p_voice` is an index into `settings.eleven_voices` (set to Velora
   `TrU3igk19A4aIUi2GAA2` / Hanif `z74Ral4W13U7aC4c0rKy` by a migration; empty = BonaErwin `GmkWJneRwj7Dm7KM5NPf`; library voices; when the plan refuses it, retries with premade Sarah/Roger by index and
   returns `fallback: true`, which the page mentions); model `settings.eleven_model` (default `eleven_flash_v2_5`, gets `language_code`).
+  Six voices (`settings.eleven_voices` + `eleven_voice_names` + `eleven_voice_previews`, even = female, odd = male);
+  `ai_voices()` gives numbers, names and preview mp3s to the page. Per script `sets.voices` = `{speaker: number}` ("" = lines
+  without a speaker; saved via `update_set`), chosen in 🎙 AI 목소리 (`vcRender`, ▶ preview, redo the changed speakers' AI
+  lines); `aiFill(set, only, vOver)` uses the override, else `set.voices`, else the speaker's order. The add/edit panel has a
+  per-line 목소리 select (`#alVc`).
   The page (`aiFill`) uploads each mp3 to the `audio` bucket and stores it as that line's `clip` with `ai:1`; voice = the
   line's first speaker's order. Fills lines with no own sound (`tts` sets, or `tts:1` lines); 구간 수정 has an AI 음성 choice
   per line (in `tts` sets the same toggle is called 멘트 소리: no start/end, no 전체 녹음 choice); ✨ AI 음성으로 저장 (new set) and ✨ AI 음성 만들기 (practice). Own clips play before machine voice, also in

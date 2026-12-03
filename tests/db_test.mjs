@@ -277,7 +277,7 @@ await db.exec('set role anon');
 check(a1.fallback === false && ec.uri.includes('/text-to-speech/TrU3igk19A4aIUi2GAA2/with-timestamps') && ec.auth === 'el-test-key' && JSON.parse(ec.body).model_id === 'eleven_flash_v2_5' && JSON.parse(ec.body).language_code === 'id', 'default voice, model and language; key goes in the header');
 await db.exec("reset role; update settings set eleven_voices = array['EXAVITQu4vr4xnSDxMaL', 'CwhRBWXzGAHq8TQ4Fs17'] where id = 1; set role anon");
 await ai(ja.token, 'x', 3, 'ms');
-await db.exec("reset role; update settings set eleven_voices = array['TrU3igk19A4aIUi2GAA2', 'z74Ral4W13U7aC4c0rKy'] where id = 1; set role anon");
+await db.exec("reset role; update settings set eleven_voices = array['TrU3igk19A4aIUi2GAA2', 'z74Ral4W13U7aC4c0rKy', 'yAPFcApIW5eOPVEBGMru', 'QyA8e1kNBFg3cIlYmwLn', 'fUesUKVrbYRcEnWoLXet', 'Aw7qttNp8aSAczVs9nwb'] where id = 1; set role anon");
 await db.exec('reset role');
 ec = (await db.query("select uri, body from extensions.http_log where uri like '%elevenlabs%' order by ctid desc limit 1")).rows[0];
 await db.exec('set role anon');
@@ -301,6 +301,14 @@ check((await ai(ja.token, 'Halo')).error === 'bad_key', 'a wrong key is reported
 await db.exec("reset role; update settings set eleven_key = 'quota-key' where id = 1; set role anon");
 check((await ai(ja.token, 'Halo')).error === 'ai_quota', 'ElevenLabs credits running out is reported');
 await db.exec("reset role; update settings set eleven_key = null where id = 1; set role anon");
+
+const av = await one('select ai_voices()');
+check(av.length === 6 && av[0].name === 'Velora (여)' && av[1].name === 'Hanif (남)' && av.every((v) => v.preview.startsWith('https://storage.googleapis.com/')), 'six voices to choose from, with names and previews');
+check(!JSON.stringify(av).includes('el-test-key') && !JSON.stringify(av).includes('key'), 'no key in the voice list');
+await one('select update_set($1,$2,$3::jsonb)', [ed, ja.token, JSON.stringify({ voices: { A: 2, '': 5 } })]);
+check(JSON.stringify((await one('select list_sets($1)', [ja.token])).find((r) => r.id === ed).voices) === JSON.stringify({ '': 5, A: 2 }), 'a script keeps its voice per speaker');
+await one('select update_set($1,$2,$3::jsonb)', [ed, ja.token, JSON.stringify({ voices: [1, 2] })]);
+check((await one('select list_sets($1)', [ja.token])).find((r) => r.id === ed).voices.A === 2, 'voices must be an object');
 
 console.log('대본 / 회화 (kind)');
 const kindOf = async (id, tok = ja.token) => (await one('select list_sets($1)', [tok])).find((r) => r.id === id).kind;

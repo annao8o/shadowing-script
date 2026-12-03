@@ -8,7 +8,7 @@
 
 update public.settings set eleven_key = '여기에-ElevenLabs-키를-적으세요' where id = 1;
 
--- (선택) 목소리 바꾸기: 0번 = 첫 번째 화자, 1번 = 두 번째 화자 … 순서대로 써요. 지금은 Velora(여)·Hanif(남)
+-- (선택) 고를 수 있는 목소리 목록 바꾸기 (eleven_voice_names·eleven_voice_previews 도 같은 순서로 맞춰 주세요): 0번 = 첫 번째 화자, 1번 = 두 번째 화자 … 순서대로 써요. 지금은 Velora(여)·Hanif(남)
 --   (인도네시아어, 유료 플랜 필요 — 무료 플랜이면 Sarah·Roger로 대신 만들어요). 목소리 ID는 elevenlabs.io 보이스 라이브러리에서 복사해요.
 -- update public.settings set eleven_voices = array['목소리ID1', '목소리ID2'] where id = 1;
 -- (선택) 모델 바꾸기: 비워 두면 eleven_flash_v2_5 (빠르고 크레딧을 덜 써요). 더 자연스럽게: eleven_multilingual_v2

@@ -80,6 +80,9 @@ select{min-height:44px;border-radius:999px;border:1px solid var(--line);backgrou
 .gap button span{width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--mute);color:var(--mute);display:grid;place-items:center;font-size:20px;line-height:1;font-weight:600}
 .gap button:hover span,.gap button:focus-visible span{border-style:solid;border-color:var(--red);color:var(--red)}
 .gap.off{display:none}
+.vcrow{display:flex;align-items:center;gap:8px;margin:8px 0}.vcrow .vck{flex:0 0 auto;min-width:92px;font-weight:700;font-size:14px}
+.vcrow select{flex:1;min-width:0;min-height:40px;font-size:14px;padding:0 10px}
+.vcrow .vcpl{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .lnops{grid-column:2/4;display:flex;justify-content:flex-end;gap:2px;margin:-12px -6px -8px 0}
 .lnops button,.ntops button{width:40px;height:40px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;color:var(--mute);cursor:pointer;padding:0}
 .lnops button:hover,.ntops button:hover,.lnops button:focus-visible,.ntops button:focus-visible{background:var(--line);color:var(--ink)}
@@ -153,7 +156,7 @@ main.wrap{padding-top:10px}
 .askres .adel:hover,.askres .cp:hover{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
 body.offline #askBox{display:none!important}
 .offrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
-body.offline #inboxBtn,body.offline #meBtn,body.offline #meIcon,body.offline #trBtn,body.offline #guestNote,body.offline #guestHint,body.offline #leaveBox,body.offline #fLeaveRow,body.offline #addLnBtn,body.offline #addLn,body.offline #aiBtn,body.offline #aiGo,body.offline .gear{display:none!important}
+body.offline #inboxBtn,body.offline #meBtn,body.offline #meIcon,body.offline #trBtn,body.offline #guestNote,body.offline #guestHint,body.offline #leaveBox,body.offline #fLeaveRow,body.offline #vcBtn,body.offline #vcPanel,body.offline #addLnBtn,body.offline #addLn,body.offline #aiBtn,body.offline #aiGo,body.offline .gear{display:none!important}
 .note{margin:16px 0 0;padding:10px 14px;border-radius:12px;background:var(--rose);font-size:14px;position:sticky;top:8px;z-index:6;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .sets{list-style:none;margin:12px 0 24px;padding:0;display:grid;gap:8px}
 .set{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;width:100%;text-align:start}
@@ -493,8 +496,14 @@ body.pred .pre{display:block}
       <button class="tg hidden" id="prEdit" aria-pressed="false">발음 수정</button>
       <button class="tg hidden" id="addLnBtn" aria-pressed="false">✎ 대본 편집</button>
       <button class="tg hidden" id="aiBtn">✨ AI 음성 만들기</button>
+      <button class="tg hidden" id="vcBtn" aria-pressed="false">🎙 AI 목소리</button>
     </div>
     <p class="hint hidden" id="editHint"><span id="editHintT">시작·끝을 조정하면 바뀐 부분을 바로 들려주고 자동 저장합니다.</span> <span id="stepW">조정 단위 <select id="step" style="min-height:36px;font-size:14px"><option value="0.1">0.1초</option><option value="0.5">0.5초</option></select></span></p>
+    <div class="addln hidden" id="vcPanel" role="group" aria-labelledby="vcH"><h3 id="vcH">AI 목소리</h3>
+      <p class="hint" style="margin:4px 0 6px">화자마다 AI 음성 목소리를 골라요. 이 대본에서 이제부터 만드는 AI 음성에 쓰여요. ▶로 미리 들어 볼 수 있어요.</p>
+      <div id="vcRows"></div>
+      <div class="row hidden" id="vcRedoW"><button class="btn" id="vcRedo"></button></div>
+      <div class="row"><button class="btn" id="vcClose">닫기</button></div></div>
     <p class="hint hidden" id="alHint">멘트 사이의 ＋로 멘트·소제목·메모를 넣고, 카드의 ✎로 고치고 🗑로 지워요.</p>
     <div id="addLnHome"><div class="addln hidden" id="addLn" role="group" aria-labelledby="alH">
       <h3 id="alH">멘트 추가</h3>
@@ -509,6 +518,7 @@ body.pred .pre{display:block}
         <div class="alopts">
           <label>화자 <select id="alSp"></select></label>
           <label>소리 <select id="alVo"></select></label>
+          <label id="alVcL" class="hidden">목소리 <select id="alVc"></select></label>
         </div>
         <div class="alfile hidden" id="alFileW"><label class="btn" for="alFile">녹음 파일 고르기</label><input type="file" id="alFile" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm" class="hidden"><span id="alFileN">선택된 파일 없음</span></div>
       </div>
@@ -846,7 +856,7 @@ const adminArg=()=>B.admin&&B.adminKey?B.adminKey:null;
 const canVisOf=set=>B.remote&&!!B.session&&!!set&&(set.uid===B.me||B.admin);
 const isAuthErr=e=>!!e&&/\bauth\b/.test(String(e.message||''));
 function rowToSet(r){return{id:r.id,kind:r.kind==='talk'?'talk':'script',uid:r.owner_id||null,title:r.title,script:r.script,mode:r.mode,fmt:r.fmt,tts:r.tts,segs:r.segs,spk:r.spk,pr:r.pr,dur:r.dur,name:r.name,
-  audio:r.audio_path?{path:r.audio_path,mime:r.audio_mime}:null,folder:r.folder_id||null,author:r.author_name||r.author||'',lang:r.lang||'id',visibility:r.visibility||'public',sharedWithMe:!!r.shared_with_me,shareCount:r.share_count,createdAt:Date.parse(r.created_at),updatedAt:Date.parse(r.updated_at),deletedAt:r.deleted_at?Date.parse(r.deleted_at):null}}
+  audio:r.audio_path?{path:r.audio_path,mime:r.audio_mime}:null,folder:r.folder_id||null,author:r.author_name||r.author||'',lang:r.lang||'id',visibility:r.visibility||'public',sharedWithMe:!!r.shared_with_me,shareCount:r.share_count,createdAt:Date.parse(r.created_at),updatedAt:Date.parse(r.updated_at),deletedAt:r.deleted_at?Date.parse(r.deleted_at):null,voices:r.voices&&typeof r.voices==='object'&&!Array.isArray(r.voices)?r.voices:{}}}
 async function load(){
   if(!B.remote){await reloadLocal();return}
   if(loading)return;loading=true;
@@ -1218,7 +1228,7 @@ async function decode(blob){
 function setAudio(blob){try{if(au.src&&au.src.startsWith('blob:'))URL.revokeObjectURL(au.src)}catch(e){}if(blob){au.src=URL.createObjectURL(blob);au.load()}else au.removeAttribute('src')}
 let openTok=0;
 async function openSet(set){
-  const my=++openTok;stop();S.paused=null;S.clipFor=-1;S.recIdx=-1;S.addMode=false;S.al=null;$('#addLnBtn').setAttribute('aria-pressed','false');show('#alHint',false);show('#addLn',false);B.kind=kindOf(set);
+  const my=++openTok;stop();S.paused=null;S.clipFor=-1;S.recIdx=-1;S.addMode=false;S.al=null;S.vcChanged=new Set();vcClose();$('#addLnBtn').setAttribute('aria-pressed','false');show('#alHint',false);show('#addLn',false);B.kind=kindOf(set);
   S.set=set;S.lang=set.lang||'id';S.tts=!!set.tts;S.items=parseScript(set.script,set.mode||'auto',set.fmt===2?'pk':'kp');S.notes=S.items.notes||[];S.cur=-1;S.pk=null;S.dur=set.dur||0;S.filter=null;S.newSpk=-1;
   S.segs=(set.segs&&set.segs.length===S.items.length)?set.segs.map(segCopy):S.items.map(()=>({s:0,e:0}));
   S.spk=(set.spk&&set.spk.length===S.items.length)?set.spk.map(spkList):S.items.map(i=>spkList(i.sp));
@@ -1250,7 +1260,7 @@ function setupView(){
   if(pressed('#spkEdit')&&!mod)$('#spkEdit').click();
   $('#wave').style.height=S.tts?'64px':'';
   if(S.tts){$('#wEmpty').textContent='';show('#wEmpty',true);cv.classList.add('hidden')}
-  tocUI();addLnUI();loadVoices();render();mark();
+  tocUI();addLnUI();vcUI();loadVoices();render();mark();
 }
 
 // 소제목(## 줄)으로 이동: 위쪽 고정 줄의 목차에서 고르면 그 소제목으로 스크롤하고, 스크롤하면 지금 구간이 표시돼요
@@ -1299,7 +1309,7 @@ function alVoFill(edit){const canAi=B.remote&&!!B.session,o=[];if(edit)o.push(['
   o.push(['tts','기계 음성']);if(B.remote)o.push(['file','녹음 파일 올리기']);
   $('#alVo').innerHTML=o.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
   $('#alVo').value=edit?'keep':canAi&&(S.tts||S.segs.some(g=>g.clip&&g.clip.ai)||!SY)?'ai':'tts';alFileUI()}
-function alFileUI(){show('#alFileW',$('#alVo').value==='file');$('#alFileN').textContent=alFileObj?alFileObj.name||'녹음 파일':'선택된 파일 없음'}
+function alFileUI(){show('#alFileW',$('#alVo').value==='file');show('#alVcL',$('#alVo').value==='ai');alVcLabel();$('#alFileN').textContent=alFileObj?alFileObj.name||'녹음 파일':'선택된 파일 없음'}
 function alOpen(al){
   const lang=S.lang||'id',ln=langName(lang),canTr=B.remote&&!!DL[lang];S.al=al;alFileObj=null;$('#alFile').value='';
   show('#alKoW',true);show('#alTr',canTr);$('#alTr').textContent=ln+'로 바꾸기';$('#alTL').textContent=ln;
@@ -1310,6 +1320,7 @@ function alOpen(al){
   else if(al.type==='ln'){const it=S.items[al.i];$('#alKo').value=it.ko||'';$('#alT').value=it.t;const cur=(S.spk[al.i]||[])[0]||'';
     if(cur&&!sp.includes(cur))$('#alSp').insertAdjacentHTML('beforeend',`<option value="${esc(cur)}">${esc(cur)}</option>`);$('#alSp').value=cur;alVoFill(true);alSetKind('ln')}
   else{const n=S.notes[al.n];$('#alNt').value=n.t;alSetKind(n.h?'h':'m')}
+  $('#alVc').innerHTML='<option value="">화자 목소리</option>'+aiV().map(v=>`<option value="${v.i}">${esc(v.name)}</option>`).join('');$('#alVc').value='';alVcLabel();loadAiVoices();
   $('#alMsg').textContent='';show('#addLn',true);render();mark();alPrev();
   const t=$('.opts.tgs'),h=t?t.getBoundingClientRect().height:0;scrollTo({top:$('#addLn').getBoundingClientRect().top+scrollY-h-8,behavior:'smooth'});
   setTimeout(()=>(alKind!=='ln'?$('#alNt'):al.type==='add'&&canTr?$('#alKo'):$('#alT')).focus({preventScroll:true}),350)}
@@ -1317,6 +1328,37 @@ function alPrev(){const t=$('#alT').value.trim();$('#alPr').textContent=t&&AUTO_
 $('#alT').addEventListener('input',alPrev);
 $('#alKindW').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b&&S.al&&S.al.type!=='ln'){alSetKind(b.dataset.k);(b.dataset.k==='ln'?$('#alKo'):$('#alNt')).focus()}});
 $('#alVo').onchange=alFileUI;
+$('#alSp').addEventListener('change',alVcLabel);
+function alVcLabel(){const o=$('#alVc')&&$('#alVc').querySelector('option[value=""]');if(o)o.textContent=`화자 목소리 (${vName(vcOf($('#alSp').value))})`}
+/* ---------- AI 목소리 (per script, per speaker) ----------
+   sets.voices = {"speaker": voice number} ("" = lines with no speaker); missing = the speaker's order (0 Velora, 1 Hanif, …).
+   The catalog (names + preview mp3) comes from ai_voices(); the numbers index settings.eleven_voices on the server. */
+const AIV_FALLBACK=['Velora (여)','Hanif (남)','Adista (여)','Rafandra (남)','Nesah (여)','Angga (남)'].map((name,i)=>({i,name,preview:''}));
+const aiV=()=>B.aiVoices||AIV_FALLBACK,vName=i=>(aiV().find(v=>v.i===i)||{name:`목소리 ${i+1}`}).name;
+async function loadAiVoices(){if(B.aiVoices||!B.remote||!sb)return;
+  try{const {data}=await sb.rpc('ai_voices');if(Array.isArray(data)&&data.length)B.aiVoices=data.filter(v=>v&&Number.isInteger(v.i)).map(v=>({i:v.i,name:String(v.name||'').slice(0,40),preview:/^https:\/\/storage\.googleapis\.com\/eleven-public-prod\//.test(v.preview||'')?v.preview:''}))}catch(e){}
+  if(!$('#vcPanel').classList.contains('hidden'))vcRender();alVcLabel()}
+function vcOf(name){const vv=S.set&&S.set.voices&&S.set.voices[name||''];return Number.isInteger(vv)&&vv>=0?vv:Math.max(0,speakers().indexOf(name||''))}
+function vcKeys(){const sp=speakers();return sp.length?[...sp,...(S.spk.some(a=>!a.length)?['']:[])]:['']}
+function vcUI(){const ok=!!S.set&&canModify(S.set)&&B.remote&&!!B.session&&!B.offline;show('#vcBtn',ok);if(!ok)vcClose();else if(!$('#vcPanel').classList.contains('hidden'))vcRender()}
+function vcClose(){show('#vcPanel',false);$('#vcBtn').setAttribute('aria-pressed','false')}
+function vcRender(){const sp=speakers();
+  $('#vcRows').innerHTML=vcKeys().map(k=>{const v=vcOf(k),lab=k?`<span class="pill" style="${colorOf(k)}">${esc(k)}</span>`:(sp.length?'화자 없는 멘트':'모든 멘트');
+    return `<div class="vcrow"><span class="vck">${lab}</span><select data-vk="${esc(k)}" aria-label="${esc(k||'멘트')} 목소리">${aiV().map(x=>`<option value="${x.i}"${x.i===v?' selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="vcpl" data-vk="${esc(k)}" aria-label="${esc(k||'멘트')} 목소리 미리 듣기"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">${PLAY}</svg></button></div>`}).join('');
+  vcRedoUI()}
+function vcRedoIdx(){return S.segs.map((g,i)=>i).filter(i=>i<S.items.length&&S.segs[i].clip&&S.segs[i].clip.ai&&S.vcChanged&&S.vcChanged.has((S.spk[i]||[])[0]||''))}
+function vcRedoUI(){const n=vcRedoIdx().length;show('#vcRedoW',n>0);$('#vcRedo').textContent=`바꾼 목소리로 AI 음성 다시 만들기 (${n}줄)`;$('#vcRedo').disabled=aiBusy}
+const vcAu=new Audio();vcAu.preload='none';
+$('#vcBtn').onclick=()=>{if(!$('#vcPanel').classList.contains('hidden')){vcClose();return}S.vcChanged=S.vcChanged||new Set();show('#vcPanel',true);$('#vcBtn').setAttribute('aria-pressed','true');vcRender();loadAiVoices()};
+$('#vcClose').onclick=()=>{vcAu.pause();vcClose()};
+$('#vcRows').addEventListener('change',e=>{const sel=e.target.closest('select[data-vk]');if(!sel||!S.set)return;const k=sel.dataset.vk;
+  S.set.voices=Object.assign({},S.set.voices||{},{[k]:+sel.value});patchSet(S.set,{voices:S.set.voices});(S.vcChanged=S.vcChanged||new Set()).add(k);vcRedoUI();
+  note(`${k||'멘트'} 목소리를 ${vName(+sel.value)}(으)로 바꿨어요. 이제부터 만드는 AI 음성에 쓰여요.`)});
+$('#vcRows').addEventListener('click',e=>{const b=e.target.closest('button[data-vk]');if(!b)return;const sel=$('#vcRows').querySelector(`select[data-vk="${CSS.escape(b.dataset.vk)}"]`),v=aiV().find(x=>x.i===+(sel&&sel.value));
+  if(!v||!v.preview){note('이 목소리는 미리 듣기가 없어요.');return}stop();vcAu.src=v.preview;const p=vcAu.play();if(p&&p.catch)p.catch(()=>note('미리 듣기를 재생하지 못했어요.'))});
+$('#vcRedo').onclick=()=>{const idx=vcRedoIdx();if(!idx.length||!S.set)return;
+  if(!confirm(`목소리를 바꾼 화자의 AI 음성 멘트 ${idx.length}개를 다시 만들어요. ElevenLabs 크레딧을 다시 써요. 할까요?`))return;
+  const set=S.set;aiFill(set,idx).then(()=>{if(S.set===set){S.vcChanged=new Set();vcRedoUI()}})};
 $('#alFile').onchange=e=>{alFileObj=e.target.files[0]||null;alFileUI()};
 $('#addLnBtn').onclick=()=>addLnMode(!S.addMode);
 $('#alNo').onclick=()=>{addLnClose();$('#alKo').value='';$('#alT').value='';$('#alNt').value='';alPrev()};
@@ -1358,7 +1400,7 @@ $('#alGo').onclick=async()=>{
   $('#alGo').disabled=true;const items=await commitScript(set,c,segs,spk,pr);$('#alGo').disabled=false;
   if(!items||items[p].t!==t){msg1('저장하지 못했어요. 다시 시도해 주세요.');return}
   const f=alFileObj;alDone();scrollToLine(p);
-  if(vo==='ai'||(vo==='keep'&&wasAi&&textChanged))aiFill(set,[p]);
+  if(vo==='ai'||(vo==='keep'&&wasAi&&textChanged))aiFill(set,[p],vo==='ai'&&$('#alVc').value!==''?+$('#alVc').value:null);
   else if(vo==='file')attachClip(p,f);
   else note(al.type==='add'?`${p+1}번에 멘트를 추가했어요.${vo==='tts'?' 기계 음성으로 읽어요.':''}`:`${p+1}번 멘트를 고쳤어요.`)};
 async function delLine(i){
@@ -1691,7 +1733,7 @@ async function aiSay(text,voice,lang){
   const bin=atob(data.audio),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
   const f=new File([u],'line.mp3',{type:data.mime||'audio/mpeg'});f.fb=!!data.fallback;f.why=String(data.why||'').slice(0,80);return f}
 function aiNeed(set,segs){return segs.map((g,i)=>i).filter(i=>{const g=segs[i];return g&&!g.clip&&(set.tts||g.tts)})}
-async function aiFill(set,only){
+async function aiFill(set,only,vOver){
   if(aiBusy)return;
   if(!B.remote||!B.session||B.offline){note('AI 음성은 로그인한 뒤 인터넷이 될 때 만들 수 있어요.');return}
   if(!canModify(set)){note('이 스크립트를 올린 사람이나 관리자만 AI 음성을 만들 수 있어요.');return}
@@ -1699,7 +1741,7 @@ async function aiFill(set,only){
   const segs=open()?S.segs:(Array.isArray(set.segs)&&set.segs.length===items.length?set.segs.map(segCopy):items.map(()=>({s:0,e:0})));
   const spk=open()?S.spk:(Array.isArray(set.spk)&&set.spk.length===items.length?set.spk.map(spkList):items.map(i=>spkList(i.sp)));
   const order=[];for(const a of spk)for(const n of a)if(!order.includes(n))order.push(n);
-  const voiceOf=i=>Math.max(0,order.indexOf((spk[i]||[])[0]));
+  const voiceOf=i=>{if(Number.isInteger(vOver)&&vOver>=0)return vOver;const nm=(spk[i]||[])[0]||'',vv=set.voices&&set.voices[nm];return Number.isInteger(vv)&&vv>=0?vv:Math.max(0,order.indexOf(nm))};
   const todo=only||aiNeed(set,segs);
   if(!todo.length){note('AI 음성으로 바꿀 멘트가 없어요. 녹음이 없는 멘트(기계 음성)만 바꿔요.');return}
   aiBusy=true;let done=0,err=null,fb=0,why='',ewhy='';const made=new Map();const ui=()=>{if(open()){render();mark();voiceUI()}};
