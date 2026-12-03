@@ -523,6 +523,7 @@ body.pred .pre{display:block}
     <input type="file" id="clipIn" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.webm" class="hidden">
     <div class="del hidden" id="offBox"><button class="btn" id="offBtn">오프라인 저장</button><span id="offState"></span></div>
     <div class="del hidden" id="leaveBox"><button class="btn" id="leaveBtn">내 목록에서 빼기</button><span>공유받은 세트예요</span></div>
+    <div class="del" id="dlBox"><button class="btn" id="dlBtn">대본 내려받기 (.txt)</button><span>지금 보이는 대본 그대로(소제목·메모·화자·발음·뜻 포함) 저장해요</span></div>
     <div class="del"><button class="btn" id="backBtn2">← 목록으로 돌아가기</button></div>
   </section>
 </main>
@@ -1373,6 +1374,14 @@ async function delNote(n){
   const c=scriptCtx(set),L=rawNote(c,n);if(L<0){note('이 줄을 찾지 못했어요. 새로고침해 주세요.');return}c.lines.splice(L,1);
   S.al=null;show('#addLn',false);const ok=await commitScript(set,c,S.segs.map(segCopy),S.spk.map(a=>a.slice()),S.pr.slice());
   if(!ok){note('지우지 못했어요. 다시 시도해 주세요.');return}setupView();note(`${x.h?'소제목':'메모'}를 지웠어요.`)}
+// 대본 내려받기: the script as shown now (titles, memos, speakers, pronunciation, meaning) as a .txt in the app's own
+// format ("화자: 문장 | 발음 | 뜻"), so it reads well and can be pasted back into a new script.
+function scriptText(){const out=[],nAt=k=>{for(const n of S.notes.filter(x=>x.at===k)){if(n.h&&out.length)out.push('');out.push((n.h?'## ':'# ')+n.t)}};
+  S.items.forEach((it,i)=>{nAt(i);const sp=(S.spk[i]||[])[0]||'',pr=prOf(i)||'',ko=it.ko||'';
+    out.push((sp?sp+': ':'')+it.t+(pr||ko?' | '+pr+' | '+ko:'').replace(/\|\s+\|/g,'| |').replace(/\s*\|\s*$/,''))});
+  nAt(S.items.length);return out.join('\n')+'\n'}
+$('#dlBtn').onclick=()=>{if(!S.set||!S.items.length)return;const name=String(S.set.title||'대본').replace(/[\\/:*?"<>|\r\n]+/g,' ').trim().slice(0,60)||'대본';
+  saveFile(name+'.txt',new Blob(['\ufeff'+scriptText()],{type:'text/plain;charset=utf-8'}));note('대본을 내려받았어요: '+name+'.txt')};
 const autoPr=i=>S.items[i].pr||(AUTO_PR.includes(S.lang)?pronounce(S.items[i].t):'');
 const prOf=i=>S.pr[i]||autoPr(i);
 let prT=0;const savePr=()=>{clearTimeout(prT);prT=setTimeout(()=>S.set&&patchSet(S.set,{pr:S.pr.slice()}),500)};

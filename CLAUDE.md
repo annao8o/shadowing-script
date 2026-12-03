@@ -173,6 +173,8 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   (other lines keep their sound) and pins `mode` for `auto` sets. Sound: AI (`aiFill`), machine voice, an uploaded file
   (`attachClip`) or, when editing, keep (an AI line whose text changed is redone). Notes map to raw lines by order (`rawNote`).
   Don't call a class `del` (that's the page-bottom button row style).
+- 대본 내려받기 (`#dlBtn`, practice view bottom, anyone who can see the set): `scriptText()` writes the script as shown
+  (notes, first speaker, `prOf` pronunciation, 뜻) as `speaker: text | 발음 | 뜻` lines into a UTF-8 .txt via `saveFile`.
 - Backup lives in 내 정보 (`#me`, no separate page): export takes every set the person can see in all spaces
   (`B.rawSets`, trash included, with `kind`); import skips scripts already in any space and adds the rest to the current space.
 - Backups use `app: 'latihan-naskah'` in the JSON — keep that id so older backups still import.
