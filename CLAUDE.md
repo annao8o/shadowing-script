@@ -156,8 +156,8 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   (`delete_folder`, owner only). The practice view has no delete button.
 - AI voice (ElevenLabs): `tts_ai(p_token, p_text, p_voice, p_lang)` (signed in; 300 chars per call, 300 calls / 4000 chars a day
   per account, `tts_uses`) calls `/v1/text-to-speech/<voice>/with-timestamps` through the `http` extension and returns
-  `audio_base64` (JSON, so no binary through pgsql-http). `p_voice` is an index into `settings.eleven_voices` (default
-  BonaErwin `GmkWJneRwj7Dm7KM5NPf`, a library voice; when the plan refuses it, retries with premade Sarah/Roger by index and
+  `audio_base64` (JSON, so no binary through pgsql-http). `p_voice` is an index into `settings.eleven_voices` (set to Velora
+  `TrU3igk19A4aIUi2GAA2` / Hanif `z74Ral4W13U7aC4c0rKy` by a migration; empty = BonaErwin `GmkWJneRwj7Dm7KM5NPf`; library voices; when the plan refuses it, retries with premade Sarah/Roger by index and
   returns `fallback: true`, which the page mentions); model `settings.eleven_model` (default `eleven_flash_v2_5`, gets `language_code`).
   The page (`aiFill`) uploads each mp3 to the `audio` bucket and stores it as that line's `clip` with `ai:1`; voice = the
   line's first speaker's order. Fills lines with no own sound (`tts` sets, or `tts:1` lines); 구간 수정 has an AI 음성 choice

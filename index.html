@@ -1718,7 +1718,7 @@ async function aiFill(set,only){
   if(done)await save();ui();
   if(open())setupView();
   note(err?(done?`AI 음성 ${done}개를 만들었어요. 나머지는 만들지 못했어요: `:'')+(AI_ERR[err]||(err==='slow'?'ElevenLabs 응답이 늦어서 멈췄어요. 다시 해 주세요.':err==='net'||err==='upload'?'인터넷 연결을 확인하고 다시 해 주세요.':'AI 음성을 만들지 못했어요. 잠시 뒤 다시 해 주세요.'))+(ewhy?` (이유: ${ewhy})`:'')
-    :`AI 음성 ${done}개를 만들었어요. ▶로 들어 보세요.`+(fb?` ElevenLabs가 고른 목소리(BonaErwin)를 거절해서 기본 목소리로 만들었어요${why?` (이유: ${why})`:''}. 사이트에 넣은 키가 유료 플랜 계정의 키인지 확인해 주세요.`:''));
+    :`AI 음성 ${done}개를 만들었어요. ▶로 들어 보세요.`+(fb?` ElevenLabs가 고른 목소리를 거절해서 기본 목소리로 만들었어요${why?` (이유: ${why})`:''}. 사이트에 넣은 키가 유료 플랜 계정의 키인지 확인해 주세요.`:''));
   if(err==='auth')logout(true);
 }
 function voiceUI(){
