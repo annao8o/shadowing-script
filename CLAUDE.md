@@ -73,7 +73,7 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   (`save_space`). The old `join_code` column, `space_code_fails` and the `p_codes` params remain but are unused. Partial sharing and `find_users` stay within members.
 - Folders (`folders`, `folder_shares`; `sets.folder_id`): one level, owned by one account. **A set inside a
   folder follows the folder's visibility, not its own** (`naskah_folder_visible`); a set's own `visibility`/`shares`
-  only apply when `folder_id` is null. Only the set owner's folders can hold a set (`update_set` checks).
+  only apply when `folder_id` is null. Only the set owner's folders can hold a set (`update_set` checks), except with the admin key: then any folder in the set's space.
   Deleting a folder moves its sets out and copies the folder's visibility and shares onto them.
   Folders exist only in server mode; the browser-only local mode has none.
 - **All tables have RLS on and no grants to anon/authenticated.** Every read and write goes through
@@ -88,6 +88,9 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   With a valid admin key (`p_admin`, signed in) `list_sets`/`list_folders` return every set and folder in every space, private and trashed ones too;
   the cards then show 비공개/일부 공개 on other people's items.
 - Admin = whoever knows the admin key (stored as a hash in `settings`); it is passed as `p_admin`.
+  Admin mode can do everything an owner can: `update_set`/`set_kind`/`share_set`/`purge_set` and the folder RPCs `save_folder`
+  (editing), `delete_folder`, `get_folder_shares`, `set_folder_kind` all take `p_admin`. On the page `canModify`/`canVisOf`/`canFolder`
+  are true for the admin (gears on every card, drag any set into any folder, 세트 설정 folder select lists every folder of the space).
   `share_set`/`get_shares` take `p_admin` too, so an admin can change any unfiled set's visibility (shares still skip the owner
   and non-members of the space).
 - Audio files: public Storage bucket `audio`, random UUID names. Uploads are open to the anon key

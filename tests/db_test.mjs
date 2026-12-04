@@ -198,6 +198,23 @@ await one('select update_set($1,$2,$3::jsonb)', [later, ja.token, JSON.stringify
 check(!(await ids(bu.token)).includes('added later'), "moving a set out of the folder brings back the set's own visibility");
 
 check((await one('select delete_folder($1,$2)', [bu.token, fo])).error === 'forbidden', "cannot delete someone else's folder");
+
+// admin key: anything goes
+{
+  const kindF = async (tok, id) => (await one('select list_folders($1,null,$2)', [tok, ADMIN])).find((f) => f.id === id);
+  check((await one('select save_folder($1,$2,$3,$4,null,null,$5)', [bu.token, fo, '관리자가 고침', 'public', ADMIN])).ok
+    && (await kindF(bu.token, fo)).title === '관리자가 고침', "admin can edit someone else's folder");
+  await one('select save_folder($1,$2,$3,$4)', [ja.token, fo, '여행 회화', 'public']);
+  check(Array.isArray(await one('select get_folder_shares($1,$2,$3)', [bu.token, fo, ADMIN])), "admin can read someone else's folder shares");
+  check(!String(await q('select update_set($1,$2,$3::jsonb,$4)', [buSet, bu.token, JSON.stringify({ folder_id: fo }), ADMIN])).includes('bad_folder')
+    && (await one('select list_sets($1,null,$2)', [bu.token, ADMIN])).find((r) => r.id === buSet).folder_id === fo, "admin can put a set into someone else's folder");
+  await one('select update_set($1,$2,$3::jsonb)', [buSet, bu.token, JSON.stringify({ folder_id: null })]);
+  check((await one('select set_folder_kind($1,$2,$3,$4)', [bu.token, fo, 'talk', ADMIN])).ok, "admin can change someone else's folder tab");
+  await one('select set_folder_kind($1,$2,$3)', [ja.token, fo, 'script']);
+  const tmp = (await newFolder(ja.token, '지울 폴더', 'public')).id;
+  check((await one('select delete_folder($1,$2,$3)', [bu.token, tmp, ADMIN])).ok && !(await fnames(ja.token)).includes('지울 폴더'), "admin can delete someone else's folder");
+  check((await one('select delete_folder($1,$2,$3)', [bu.token, fo, 'wrong-key'])).error === 'forbidden', 'a wrong admin key does not help');
+}
 await one('select delete_folder($1,$2)', [ja.token, fo]);
 check(!(await fnames(ja.token)).includes('여행 회화'), 'folder deleted');
 check((await ids(bu.token)).includes('in folder') && (await ids(ja.token)).includes('private set in public folder'), 'deleting a folder keeps its sets and who can see them');

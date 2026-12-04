@@ -806,6 +806,7 @@ const langTts=c=>(LMAP[c||'id']||[0,0,c||'id-ID'])[2];
 const AUTO_PR=['id','ms'];
 const fOf=id=>id&&B.folders.find(f=>f.id===id)||null;
 const myFolder=f=>!!f&&B.remote&&!!B.me&&f.owner_id===B.me;
+const canFolder=f=>myFolder(f)||(!!f&&B.remote&&!!B.session&&B.admin&&!B.offline); // admin: every folder
 const inFolder=s=>s.folder&&fOf(s.folder)?s.folder:null;
 const kindOf=s=>{const f=s&&s.folder&&fOf(s.folder);return f?(f.kind==='talk'?'talk':'script'):(s&&s.kind==='talk'?'talk':'script')};
 const visTxt=(v,n)=>v==='private'?'비공개':v==='partial'?`일부 공개 ${n||0}명`:'전체 공개';
@@ -1125,10 +1126,10 @@ function rowBits(k,title,pin,cfg){const g=pin?'p':'o',pn=canPin();
   return{attrs:` class="${[cfg?'cfg':'',pn?'pn':''].filter(Boolean).join(' ')}" data-k="${esc(k)}" data-g="${g}"`,
     pin:pn?`<button class="pinbtn" type="button" data-pin aria-pressed="${!!pin}" aria-label="‘${esc(title)}’ 모두에게 상단 고정" title="모두에게 상단 고정"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">${PIN}</svg></button>`:'',
     badge:pin&&!pn?PINB:''}}
-function folderRow(f,pin){const own=myFolder(f),n=B.lib.filter(x=>x.folder===f.id).length,R=rowBits('f:'+f.id,f.title,pin,own);
+function folderRow(f,pin){const own=myFolder(f),n=B.lib.filter(x=>x.folder===f.id).length,R=rowBits('f:'+f.id,f.title,pin,canFolder(f));
   const who=own?'<span class="mine">내 폴더</span>':[f.shared_with_me?'공유받음':'',esc(f.owner_name||'')].filter(Boolean).join(' · ');
   const meta=[own?esc(visTxt(f.visibility,f.share_count)):B.admin&&f.visibility!=='public'&&!f.shared_with_me?visTxt(f.visibility).replace(/ \d+명$/,''):'','스크립트 '+n+'개'].filter(Boolean).map(x=>`<span class="nw">${x}</span>`).join(' · ')+(OFF.folders[f.id]?' · <span class="offb nw">오프라인</span>':'');
-  return `<li${R.attrs}><button class="set" data-fid="${esc(f.id)}"><span class="fic"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${FOLDER}</svg></span><span class="tt"><b>${R.badge}${esc(f.title)}</b>${who?`<small>${who}</small>`:''}<small class="m2 one">${meta}</small></span><span class="go gr"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">${CHEV}</svg></span></button>${own?`<button class="gear" data-fcfg="${esc(f.id)}" aria-label="‘${esc(f.title)}’ 폴더 설정" title="폴더 설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${GEAR}</svg></button>`:''}${R.pin}</li>`}
+  return `<li${R.attrs}><button class="set" data-fid="${esc(f.id)}"><span class="fic"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${FOLDER}</svg></span><span class="tt"><b>${R.badge}${esc(f.title)}</b>${who?`<small>${who}</small>`:''}<small class="m2 one">${meta}</small></span><span class="go gr"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">${CHEV}</svg></span></button>${canFolder(f)?`<button class="gear" data-fcfg="${esc(f.id)}" aria-label="‘${esc(f.title)}’ 폴더 설정" title="폴더 설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${GEAR}</svg></button>`:''}${R.pin}</li>`}
 function setRow(s,pin){const its=parseScript(s.script,s.mode||'auto');const sp=new Set((s.spk&&s.spk.length===its.length?s.spk:its.map(i=>i.sp)).flatMap(spkList));
   const who=whoOf(s),cfg=canModify(s),R=rowBits('s:'+s.id,s.title||'제목 없음',pin,cfg);
   return `<li${R.attrs}><button class="set" data-id="${esc(s.id)}"><span class="tt"><b>${R.badge}${esc(s.title||'제목 없음')}</b><small><span class="lt">${esc(langName(s.lang))}</span>${who.replace(/ · $/,'')}</small><small class="m2"><span class="nw">${its.length}개 멘트</span>${sp.size?' · <span class="nw">화자 '+sp.size+'명</span>':''} · <span class="nw">${s.tts?'기계 음성':'녹음 '+fmt(s.dur)}</span>${OFF.sets[s.id]?' · <span class="offb nw">오프라인</span>':''}</small></span><span class="go"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">${PLAY}</svg></span></button>${cfg?`<button class="gear" data-cfg="${esc(s.id)}" aria-label="‘${esc(s.title||'제목 없음')}’ 세트 설정" title="세트 설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${GEAR}</svg></button>`:''}${R.pin}</li>`}
@@ -1169,7 +1170,7 @@ function renderLib(){
   const shown=lf?pool.filter(s=>(s.lang||'id')===lf):pool;
   const fShown=lf?folders.filter(f=>B.lib.some(s=>s.folder===f.id&&(s.lang||'id')===lf)):folders;
   const scope=listScope(F),item=x=>x.f?{k:'f:'+x.f.id,f:x.f}:{k:'s:'+x.s.id,s:x.s};
-  show('#ordTip',pool.length+folders.length>1&&!B.offline);$('#ordTip').textContent=(matchMedia('(pointer:coarse)').matches?'카드를 길게 누른 채 끌면 순서를 바꿀 수 있어요.':'카드를 끌어서 순서를 바꿀 수 있어요.')+(B.remote&&B.session&&!B.offline&&(F||B.folders.some(f=>f.owner_id===B.me))?(F?' 폴더 밖으로 꺼내려면 맨 위 ‘전체 목록’ 칸에 놓으세요.':' 내 대본을 폴더 카드 위에 놓으면 그 폴더로 들어가요.'):'');
+  show('#ordTip',pool.length+folders.length>1&&!B.offline);$('#ordTip').textContent=(matchMedia('(pointer:coarse)').matches?'카드를 길게 누른 채 끌면 순서를 바꿀 수 있어요.':'카드를 끌어서 순서를 바꿀 수 있어요.')+(B.remote&&B.session&&!B.offline&&(F||B.folders.some(f=>B.admin||f.owner_id===B.me))?(F?' 폴더 밖으로 꺼내려면 맨 위 ‘전체 목록’ 칸에 놓으세요.':(B.admin?' 대본을':' 내 대본을')+' 폴더 카드 위에 놓으면 그 폴더로 들어가요.'):'');
   B.fullO=arrange(scope,[...folders.map(f=>item({f})),...pool.map(s=>item({s}))]).filter(x=>!x.pin).map(x=>x.k);
   const all=arrange(scope,[...fShown.map(f=>item({f})),...shown.map(s=>item({s}))]);
   el.innerHTML=all.map(x=>x.f?folderRow(x.f,x.pin):setRow(x.s,x.pin)).join('')||'<li class="empty-l">이 언어로 된 스크립트가 없어요.</li>';
@@ -1192,8 +1193,8 @@ let drag=null,hold=null,eatClick=false;
 // Move a set by dragging it: drop it on one of my folder cards to put it in, or (inside a folder) on the
 // "← 전체 목록" button, which turns into a drop box while dragging, to take it out.
 function mvTargets(li){const k=li&&li.dataset.k;if(!k||!k.startsWith('s:')||!B.remote||!B.session||B.offline)return null;
-  const s=B.lib.find(x=>x.id===k.slice(2));if(!s||s.uid!==B.me)return null;
-  const t=new Set(B.folders.filter(f=>f.owner_id===B.me&&f.id!==(s.folder||null)).map(f=>f.id));if(s.folder)t.add('');return t.size?t:null}
+  const s=B.lib.find(x=>x.id===k.slice(2)),adm=B.admin;if(!s||(s.uid!==B.me&&!adm))return null;
+  const t=new Set(B.folders.filter(f=>(adm||f.owner_id===B.me)&&f.id!==(s.folder||null)).map(f=>f.id));if(s.folder)t.add('');return t.size?t:null}
 function dropAt(x,y){const tg=drag&&drag.tg;let hit;if(!tg)return;
   const fb=$('#fBack');if(tg.has('')){const r=fb.getBoundingClientRect(),on=r.height>0&&y>=r.top-6&&y<=r.bottom+6;fb.classList.toggle('drop',on);if(on)hit=''}
   for(const li of $('#sets').querySelectorAll('li[data-k^="f:"]')){const id=li.dataset.k.slice(2),r=li.getBoundingClientRect(),
@@ -1498,9 +1499,9 @@ $('#spkBar').addEventListener('click',e=>{const b=e.target.closest('.sc');if(!b)
 /* ---------- add form ---------- */
 let pickBlob=null,EDIT=null,wasEdit=false;
 function fillFolderSel(owner,cur){
-  const mine=B.folders.filter(f=>f.owner_id===owner);
-  show('#fldSelWrap',B.remote&&!!owner&&owner===B.me&&mine.length>0);
-  $('#fldSel').innerHTML='<option value="">폴더 없음</option>'+mine.map(f=>`<option value="${esc(f.id)}">${esc(f.title)}</option>`).join('');
+  const adm=B.remote&&!!B.session&&B.admin&&!B.offline,mine=B.folders.filter(f=>adm||f.owner_id===owner);
+  show('#fldSelWrap',B.remote&&!!owner&&(owner===B.me||adm)&&mine.length>0);
+  $('#fldSel').innerHTML='<option value="">폴더 없음</option>'+mine.map(f=>`<option value="${esc(f.id)}">${esc(f.title)}${f.owner_id!==owner?` (${esc(f.owner_id===B.me?'내 폴더':(f.owner_name||'다른 사람')+'님 폴더')})`:''}</option>`).join('');
   $('#fldSel').value=cur&&mine.some(f=>f.id===cur)?cur:'';syncFolderSel();
 }
 function syncFolderSel(){const fc=folderChoice(),fid=fc!==undefined?fc:EDIT&&EDIT.folder,f=fOf(fid);syncKind(f);const canVis=EDIT?canVisOf(EDIT):B.remote;
@@ -2083,11 +2084,11 @@ const fPick=Picker($('#fVis')),flPick=Picker($('#fldVis'));
 let FED=null;
 function fldMsg(t){$('#fldMsg').textContent=t||''}
 async function openFolderForm(f){
-  if(!B.remote||!B.session||(f&&!myFolder(f)))return;stop();FED=f||null;
-  $('#fldH').textContent=f?'폴더 설정':'새 폴더';$('#fldName').value=f?f.title:'';show('#fldDelBox',!!f);show('#fldDelRow',true);show('#fldAsk',false);
+  if(!B.remote||!B.session||(f&&!canFolder(f)))return;stop();FED=f||null;
+  $('#fldH').textContent=f?(myFolder(f)?'폴더 설정':`폴더 설정 (${f.owner_name||'다른 사람'}님 폴더)`):'새 폴더';$('#fldName').value=f?f.title:'';show('#fldDelBox',!!f);show('#fldDelRow',true);show('#fldAsk',false);
   flPick.set(f?f.visibility:pref.get('lastVis','public'),[]);$('#fldKind').value=f?(f.kind==='talk'?'talk':'script'):B.kind;
   show('#lib',false);show('#fldForm',true);fldMsg('');scrollTo(0,0);
-  if(f&&f.visibility==='partial'){fldMsg('공유 대상을 불러오는 중…');let us=[];try{const {data}=await sb.rpc('get_folder_shares',{p_token:B.session,p_id:f.id});us=data||[]}catch(e){}
+  if(f&&f.visibility==='partial'){fldMsg('공유 대상을 불러오는 중…');let us=[];try{const {data}=await sb.rpc('get_folder_shares',{p_token:B.session,p_id:f.id,p_admin:adminArg()});us=data||[]}catch(e){}
     if(FED===f){flPick.set(f.visibility,us);fldMsg('')}}
   else $('#fldName').focus();
 }
@@ -2099,10 +2100,10 @@ $('#fldSave').onclick=async()=>{const t=$('#fldName').value.trim();if(!t){fldMsg
   const v=flPick.get();if(v.vis==='partial'&&!v.users.length){fldMsg('일부 공개는 공유할 사람을 한 명 이상 추가해 주세요.');return}
   $('#fldSave').disabled=true;
   try{const isNew=!FED;
-    const {data,error}=await sb.rpc('save_folder',{p_token:B.session,p_id:isNew?null:FED.id,p_title:t,p_visibility:v.vis,p_users:v.vis==='partial'?v.users.map(x=>x.id):null,p_space:B.space});
+    const {data,error}=await sb.rpc('save_folder',{p_token:B.session,p_id:isNew?null:FED.id,p_title:t,p_visibility:v.vis,p_users:v.vis==='partial'?v.users.map(x=>x.id):null,p_space:B.space,p_admin:isNew?null:adminArg()});
     if(error||!data||data.error){if(data&&data.error==='auth'){logout(true);return}fldMsg(data&&data.error==='full'?'폴더를 더 만들 수 없어요. 쓰지 않는 폴더를 지워 주세요.':'저장하지 못했어요. 다시 시도해 주세요.');return}
     const fk=$('#fldKind').value==='talk'?'talk':'script',fMoved=isNew?fk!=='script':fk!==(FED.kind==='talk'?'talk':'script');
-    if(fMoved){const {data:kd}=await sb.rpc('set_folder_kind',{p_token:B.session,p_id:data.id,p_kind:fk});if(!kd||kd.error)note('분류는 바꾸지 못했어요. 다시 시도해 주세요.')}
+    if(fMoved){const {data:kd}=await sb.rpc('set_folder_kind',{p_token:B.session,p_id:data.id,p_kind:fk,p_admin:adminArg()});if(!kd||kd.error)note('분류는 바꾸지 못했어요. 다시 시도해 주세요.')}
     FED=null;await reloadLib();if(isNew)B.folder=data.id;else if(fMoved)B.folder=null;goLib();
     if(!isNew&&fMoved){note(`‘${t}’ 폴더를 ${fk==='talk'?'회화':'대본'} 탭으로 옮겼어요.`);return}
     note(isNew?`‘${t}’ 폴더를 만들었어요. ‘새 대본 추가’로 바로 넣거나, 스크립트의 톱니바퀴에서 이 폴더로 옮겨 보세요.`:`‘${t}’ 폴더 설정을 저장했어요.`)}
@@ -2110,7 +2111,7 @@ $('#fldSave').onclick=async()=>{const t=$('#fldName').value.trim();if(!t){fldMsg
 $('#fldDel').onclick=()=>{show('#fldAsk',true);show('#fldDelRow',false)};
 $('#fldDelNo').onclick=()=>{show('#fldAsk',false);show('#fldDelRow',true)};
 $('#fldDelYes').onclick=async()=>{const f=FED;if(!f)return;$('#fldDelYes').disabled=true;
-  try{const {data,error}=await sb.rpc('delete_folder',{p_token:B.session,p_id:f.id});
+  try{const {data,error}=await sb.rpc('delete_folder',{p_token:B.session,p_id:f.id,p_admin:adminArg()});
     if(error||!data||data.error){fldMsg('지우지 못했어요. 다시 시도해 주세요.');return}
     FED=null;B.folder=null;await reloadLib();goLib();note(`‘${f.title}’ 폴더를 지웠어요. 안에 있던 스크립트는 목록으로 나왔어요.`)}
   finally{$('#fldDelYes').disabled=false}};
