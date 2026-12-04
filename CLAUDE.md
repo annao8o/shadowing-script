@@ -186,8 +186,13 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   (other lines keep their sound) and pins `mode` for `auto` sets. Sound: AI (`aiFill`), machine voice, an uploaded file
   (`attachClip`) or, when editing, keep (an AI line whose text changed is redone). Notes map to raw lines by order (`rawNote`).
   Don't call a class `del` (that's the page-bottom button row style).
-  ↑/↓ on a line (`data-lnop="up"|"down"`, `moveLine`) swaps it with its neighbour: both are exploded to their own raw line and the
-  two raw lines swap (notes stay put), and `segs`/`spk`/`pr` swap with them, so a line keeps its piece of the recording or clip.
+  Reordering goes through `commitOrder(seq)`: `seq` = the shown order as `{i}` (line) / `{n}` (note) entries (`curSeq()`); it
+  explodes every line to its own raw line, rewrites the script in that order and permutes `segs`/`spk`/`pr` with the lines, so
+  each line keeps its piece of the recording or clip. Users: ↑/↓ on a line (`moveLine`, swaps with the next line; notes stay),
+  ↑/↓ on a `##` title (`moveSection`, swaps whole sections: `seqBlocks` = [before the first title], then title + rows up to the
+  next title), and dragging the ⠿ handle (`data-grip`, `lnDragStart`…`lnDragEnd`; immediate, `touch-action:none`): a line moves
+  among lines and notes (`body.lndrag` hides the + rows), a title folds the list to its titles (`body.secdrag`) and moves its
+  section. After add/edit the saved row is centred (`focusRow`, after the save message has pushed the page).
   Because lines can be out of time order, `playEnd` and the 구간 수정 shared boundaries use `tNb(i,±1)` (the neighbouring segment in
   the recording's time, skipping `tts`/`clip` lines), never `segs[i±1]`.
 - Toggles in the practice view (`tog(...)` buttons such as 구간 수정 / 화자 지정 / 발음 표시, and ✎ 대본 편집) run through `keepView`: the

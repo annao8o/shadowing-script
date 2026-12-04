@@ -86,6 +86,13 @@ select{min-height:44px;border-radius:999px;border:1px solid var(--line);backgrou
 .lnops{grid-column:2/4;display:flex;justify-content:flex-end;gap:2px;margin:-12px -6px -8px 0}
 .lnops button,.ntops button{width:40px;height:40px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;color:var(--mute);cursor:pointer;padding:0}
 .lnops button:hover,.ntops button:hover,.lnops button:focus-visible,.ntops button:focus-visible{background:var(--line);color:var(--ink)}
+.lnops .grip,.ntops .grip{touch-action:none;cursor:grab;margin-inline-end:auto}
+.lnops .grip:active,.ntops .grip:active{cursor:grabbing}
+body.lndrag #list li.gap,body.secdrag #list li.gap{display:none}
+body.secdrag #list li:not(.nth){display:none}
+body.lndrag,body.secdrag{user-select:none;-webkit-user-select:none}
+#list li.ldrag{position:relative;z-index:7;box-shadow:0 10px 28px rgba(0,0,0,.25);background:var(--card);opacity:.97}
+#list li.nth.ldrag{border-radius:12px;padding-inline:10px}
 .lnops button:disabled{opacity:.3;cursor:default;background:transparent}
 .lines li.ln.moved{animation:lnMoved .7s ease-out}@keyframes lnMoved{from{box-shadow:0 0 0 3px var(--red)}to{box-shadow:0 0 0 3px transparent}}
 .lnops button.rm:hover,.ntops button.rm:hover{color:var(--red)}
@@ -516,7 +523,7 @@ body.dragout #fBack.drop{border:2px solid var(--red);background:var(--rose);colo
       <div id="vcRows"></div>
       <div class="row hidden" id="vcRedoW"><button class="btn" id="vcRedo"></button></div>
       <div class="row"><button class="btn" id="vcClose">닫기</button></div></div>
-    <p class="hint hidden" id="alHint">멘트 사이의 ＋로 멘트·소제목·메모를 넣고, 카드의 ↑↓로 순서를 바꾸고, ✎로 고치고 🗑로 지워요. 순서를 바꿔도 멘트의 소리는 그대로 따라가요.</p>
+    <p class="hint hidden" id="alHint">멘트 사이의 ＋로 멘트·소제목·메모를 넣고, ⠿를 끌거나 ↑↓로 순서를 바꾸고, ✎로 고치고 🗑로 지워요. 소제목의 ⠿·↑↓는 그 목차를 통째로 옮겨요. 순서를 바꿔도 멘트의 소리는 그대로 따라가요.</p>
     <div id="addLnHome"><div class="addln hidden" id="addLn" role="group" aria-labelledby="alH">
       <h3 id="alH">멘트 추가</h3>
       <div class="alkind" id="alKindW" role="group" aria-label="넣을 종류"><button data-k="ln" aria-pressed="true">멘트</button><button data-k="h" aria-pressed="false">소제목 ##</button><button data-k="m" aria-pressed="false">메모 #</button></div>
@@ -779,6 +786,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const fmt=t=>{t=Math.round(Math.max(0,+t||0)*10)/10;const m=Math.floor(t/60),s=(t-m*60).toFixed(1);return m+':'+(s.length<4?'0':'')+s};
 const GEAR='<path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>';
 const FOLDER='<path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>',CHEV='<path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/>';
+const GRIP2='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M9 5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm6 0a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM9 10.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm6 0a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM9 16a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm6 0a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/></svg>',UPI='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 5l-7 7 1.4 1.4L11 8.8V19h2V8.8l4.6 4.6L19 12z"/></svg>',DNI='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 19l7-7-1.4-1.4-4.6 4.6V5h-2v10.2l-4.6-4.6L5 12z"/></svg>';
 const PEN='<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',BIN='<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>';
 const PLAY='<path d="M7 4v16l13-8z"/>',PAUSE='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
 const au=$('#au'),cv=$('#cv'),list=$('#list');
@@ -1407,7 +1415,11 @@ $('#alTr').onclick=async()=>{
   catch(e){$('#alMsg').textContent='번역하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.'}
   finally{$('#alTr').disabled=false}};
 function alDone(){$('#alKo').value='';$('#alT').value='';$('#alNt').value='';S.al=null;alFileObj=null;show('#addLn',false);setupView()}
-function scrollToLine(p){const li=list.querySelector(`li.ln[data-i="${p}"]`);if(li){const tb=$('.opts.tgs'),h=tb?tb.getBoundingClientRect().height:0;scrollTo({top:li.getBoundingClientRect().top+scrollY-h-12,behavior:'smooth'})}}
+// put a row in the middle of the free screen (below the sticky toggles, above the player bar) and flash it; waits a moment
+// so the save message at the top has appeared first (it pushes the page down)
+function focusRow(get){setTimeout(()=>{const li=get();if(!li)return;const top=tgsBottom(),bot=innerHeight-90,r=li.getBoundingClientRect();
+  scrollBy(0,r.top-(top+Math.max(12,(bot-top-r.height)/2)));li.classList.add('moved');setTimeout(()=>li.classList.remove('moved'),900)},120)}
+function scrollToLine(p){focusRow(()=>liLn(p))}
 $('#alGo').onclick=async()=>{
   const set=S.set,al=S.al;if(!set||!al||!canModify(set))return;const c=scriptCtx(set),msg1=t=>{$('#alMsg').textContent=t};
   if(alKind!=='ln'){ // ## title or # memo
@@ -1417,7 +1429,8 @@ $('#alGo').onclick=async()=>{
     else{const L=explode(c,Math.max(0,al.at));if(L<0)c.lines.push(row);else c.lines.splice(al.at<0?L:L+1,0,row)}
     $('#alGo').disabled=true;const ok=await commitScript(set,c,S.segs.map(segCopy),S.spk.map(a=>a.slice()),S.pr.slice());$('#alGo').disabled=false;
     if(!ok){msg1('저장하지 못했어요. 다시 시도해 주세요.');return}
-    alDone();note(al.type==='nt'?'고쳤어요.':(alKind==='h'?'소제목':'메모')+'을 넣었어요.');return}
+    alDone();note(al.type==='nt'?'고쳤어요.':(alKind==='h'?'소제목':'메모')+'을 넣었어요.');
+    {const at=al.type==='nt'?null:al.at<0?0:al.at+1,nk=al.type==='nt'?al.n:S.notes.findIndex(x=>x.t===t&&x.at===at);focusRow(()=>liNt(nk>=0?nk:S.notes.findIndex(x=>x.t===t)))}return}
   const t=clean1($('#alT').value).replace(/^#+/,'').trim(),ko=clean1($('#alKo').value),sp=$('#alSp').value,vo=$('#alVo').value;
   if(!t){msg1(langName(S.lang)+' 문장을 넣어 주세요. 한국어로 적고 ‘바꾸기’를 눌러도 돼요.');$('#alT').focus();return}
   if(vo==='tts'&&!SY){msg1('이 브라우저는 기계 음성을 지원하지 않아요. 다른 소리를 골라 주세요.');return}
@@ -1434,27 +1447,80 @@ $('#alGo').onclick=async()=>{
   }
   $('#alGo').disabled=true;const items=await commitScript(set,c,segs,spk,pr);$('#alGo').disabled=false;
   if(!items||items[p].t!==t){msg1('저장하지 못했어요. 다시 시도해 주세요.');return}
-  const f=alFileObj;alDone();scrollToLine(p);
+  const f=alFileObj;alDone();
   if(vo==='ai'||(vo==='keep'&&wasAi&&textChanged))aiFill(set,[p],vo==='ai'&&$('#alVc').value!==''?+$('#alVc').value:null);
   else if(vo==='file')attachClip(p,f);
-  else note(al.type==='add'?`${p+1}번에 멘트를 추가했어요.${vo==='tts'?' 기계 음성으로 읽어요.':''}`:`${p+1}번 멘트를 고쳤어요.`)};
-// Swap line i with its neighbour (d = -1 up, +1 down). Its sound (segment, own clip), speakers and pronunciation go with it;
-// notes stay where they are.
-let mvLnBusy=false;
-async function moveLine(i,d){const set=S.set,j=i+d;if(!set||!canModify(set)||mvLnBusy||j<0||j>=S.items.length)return;
-  const liOf=k=>$('#list').querySelector(`li.ln[data-i="${k}"]`),y0=liOf(i)?liOf(i).getBoundingClientRect().top:null;
-  mvLnBusy=true;
-  try{const c=scriptCtx(set),lo=Math.min(i,j),hi=Math.max(i,j);
-    if(explode(c,hi)<0||explode(c,lo)<0){note('이 멘트를 찾지 못했어요. 새로고침해 주세요.');return}
-    const La=rawItem(c,lo).L,Lb=rawItem(c,hi).L;if(La<0||Lb<0||La===Lb){note('이 멘트를 옮기지 못했어요.');return}
-    [c.lines[La],c.lines[Lb]]=[c.lines[Lb],c.lines[La]];
-    const segs=S.segs.map(segCopy),spk=S.spk.map(a=>a.slice()),pr=S.pr.slice(),sw=a=>{[a[i],a[j]]=[a[j],a[i]]};sw(segs);sw(spk);sw(pr);
+  else note(al.type==='add'?`${p+1}번에 멘트를 추가했어요.${vo==='tts'?' 기계 음성으로 읽어요.':''}`:`${p+1}번 멘트를 고쳤어요.`);
+  scrollToLine(p)};
+// ---- reordering lines, notes and whole ## sections ----
+// The shown order as a list of {i: line} / {n: note}; notes come before the line they sit above (like render).
+function curSeq(){const q=[];for(let k=0;k<=S.items.length;k++){S.notes.forEach((x,n)=>{if(x.at===k)q.push({n})});if(k<S.items.length)q.push({i:k})}return q}
+const seqKey=q=>q.map(x=>x.n!=null?'n'+x.n:'i'+x.i).join();
+// blocks: [lines/notes before the first ## title], then one block per ## title (title + everything up to the next title)
+function seqBlocks(q){const b=[[]];for(const x of q){if(x.n!=null&&S.notes[x.n].h)b.push([]);b[b.length-1].push(x)}return b}
+// Rewrite the script in the given order. Every line keeps its sound (segment / own clip), speakers and pronunciation.
+let ordBusy=false;
+async function commitOrder(q){const set=S.set;if(!set||!canModify(set)||ordBusy)return null;
+  if(seqKey(q)===seqKey(curSeq()))return {map:S.items.map((_,k)=>k)};
+  ordBusy=true;
+  try{const c=scriptCtx(set);for(let k=S.items.length-1;k>=0;k--)if(explode(c,k)<0){note('대본을 읽지 못했어요. 새로고침해 주세요.');return null}
+    const rows=[],nts=[];for(const l of c.lines){const x=l.trim();if(!x)continue;if(x[0]==='#'){if(x.replace(/^#+\s*/,''))nts.push(l)}else rows.push(l)}
+    if(rows.length!==S.items.length||nts.length!==S.notes.length){note('이 대본은 순서를 바꾸지 못했어요. 새로고침해 주세요.');return null}
+    c.lines=q.map(x=>x.n!=null?nts[x.n]:rows[x.i]);
+    const order=q.filter(x=>x.n==null).map(x=>x.i),map=[];order.forEach((o,k)=>{map[o]=k});
+    const segs=order.map(o=>segCopy(S.segs[o])),spk=order.map(o=>S.spk[o].slice()),pr=order.map(o=>S.pr[o]);
     const cur=S.cur;S.al=null;show('#addLn',false);
-    const ok=await commitScript(set,c,segs,spk,pr);if(!ok){note('옮기지 못했어요. 다시 시도해 주세요.');return}
-    S.cur=cur===i?j:cur===j?i:cur;render();mark();
-    const li=liOf(j);if(li){if(y0!=null)scrollBy(0,li.getBoundingClientRect().top-y0);li.classList.add('moved');setTimeout(()=>li.classList.remove('moved'),700);
-      const b=li.querySelector(`button[data-lnop="${d<0?'up':'down'}"]`);if(b&&!b.disabled)b.focus({preventScroll:true})}
-  }finally{mvLnBusy=false}}
+    const ok=await commitScript(set,c,segs,spk,pr);if(!ok){note('옮기지 못했어요. 다시 시도해 주세요.');return null}
+    if(cur>=0)S.cur=map[cur];tocUI();render();mark();return {map}}
+  finally{ordBusy=false}}
+const liLn=k=>$('#list').querySelector(`li.ln[data-i="${k}"]`),liNt=n=>$('#list').querySelector(`li.nt[data-n="${n}"]`);
+// after a move: put the moved row back at the same height on screen and flash it
+function landAt(li,y0,focusSel){if(!li)return;if(y0!=null)scrollBy(0,li.getBoundingClientRect().top-y0);li.classList.add('moved');setTimeout(()=>li.classList.remove('moved'),700);
+  const b=focusSel&&li.querySelector(focusSel);if(b&&!b.disabled)b.focus({preventScroll:true})}
+// ↑/↓ on a line: swap it with the next line up/down (notes stay where they are)
+async function moveLine(i,d){const j=i+d;if(j<0||j>=S.items.length)return;const el=liLn(i),y0=el?el.getBoundingClientRect().top:null;
+  const q=curSeq(),a=q.findIndex(x=>x.i===i),b=q.findIndex(x=>x.i===j);[q[a],q[b]]=[q[b],q[a]];
+  const r=await commitOrder(q);if(r)landAt(liLn(j),y0,`button[data-lnop="${d<0?'up':'down'}"]`)}
+// ↑/↓ on a ## title: swap its whole section with the section above/below
+async function moveSection(n,d){const q=curSeq(),bl=seqBlocks(q),k=bl.findIndex(b=>b[0]&&b[0].n===n);
+  if(k<1){return}const t=k+d;if(t<1||t>=bl.length){note(d<0?'맨 위 목차예요.':'맨 아래 목차예요.');return}
+  const el=liNt(n),y0=el?el.getBoundingClientRect().top:null;[bl[k],bl[t]]=[bl[t],bl[k]];
+  const r=await commitOrder(bl.flat());if(r)landAt(liNt(n),y0,`button[data-ntop="${d<0?'secup':'secdown'}"]`)}
+// Drag by the ⋮⋮ handle: a line moves between lines and notes; a ## title folds the list to its titles and moves its whole section.
+let lnDrag=null;
+function lnDragStart(h,e){
+  const sec=h.dataset.grip==='sec',key=sec?{n:+h.dataset.n}:{i:+h.dataset.i};
+  if(S.al){S.al=null;show('#addLn',false);render();mark()}
+  const li=sec?liNt(key.n):liLn(key.i);if(!li)return;const y=e.clientY,top0=li.getBoundingClientRect().top;
+  document.body.classList.add(sec?'secdrag':'lndrag'); // a title folds the list to titles; the dragged row is drawn under the finger
+  scrollBy(0,li.getBoundingClientRect().top-top0); // the + rows (or a whole section) vanished: keep the row where it was
+  lnDrag={li,sec,id:e.pointerId,y,off:Math.min(y-top0,li.offsetHeight-8),before:sec?[...$('#list').querySelectorAll('li.nth')].map(x=>x.dataset.n).join():seqKey(curSeq())};
+  li.classList.add('ldrag');try{h.setPointerCapture(e.pointerId)}catch(x){}try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}
+  const loop=()=>{if(!lnDrag)return;const y=lnDrag.y,tb=tgsBottom(),edge=70;if(y<tb+edge)scrollBy(0,-Math.ceil((tb+edge-y)/6));else if(y>innerHeight-90-edge)scrollBy(0,Math.ceil((y-innerHeight+90+edge)/6));lnDragTo(y);lnDrag.raf=requestAnimationFrame(loop)};
+  lnDrag.raf=requestAnimationFrame(loop)}
+function lnDragTo(y){const {li,sec}=lnDrag;let n;
+  const ok=n=>n&&n.tagName==='LI'&&(sec?n.classList.contains('nth'):(n.classList.contains('ln')||n.classList.contains('nt')))&&n.offsetHeight>0;
+  const nx=n=>{let m=n.nextElementSibling;while(m&&!ok(m))m=m.nextElementSibling;return m},
+        pv=n=>{let m=n.previousElementSibling;while(m&&!ok(m))m=m.previousElementSibling;return m};
+  while(ok(n=nx(li))&&y>n.getBoundingClientRect().top+n.offsetHeight/2)n.after(li);
+  while(ok(n=pv(li))&&y<n.getBoundingClientRect().top+n.offsetHeight/2)n.before(li);
+  li.style.transform='';const nat=li.getBoundingClientRect().top;li.style.transform=`translateY(${y-lnDrag.off-nat}px)`}
+async function lnDragEnd(e){if(!lnDrag||(e&&e.pointerId!==lnDrag.id))return;cancelAnimationFrame(lnDrag.raf);const {li,sec,before}=lnDrag;lnDrag=null;
+  const drop=e&&e.type==='pointerup';li.style.transform='';li.classList.remove('ldrag');
+  let q=null;
+  if(drop&&sec){const order=[...$('#list').querySelectorAll('li.nth')].map(x=>+x.dataset.n);
+    if(order.join()!==before){const bl=seqBlocks(curSeq()),by=new Map(bl.slice(1).map(b=>[b[0].n,b]));q=bl[0].concat(...order.map(n=>by.get(n)))}}
+  if(drop&&!sec){const nq=[...$('#list').querySelectorAll('li.ln,li.nt')].map(x=>x.classList.contains('ln')?{i:+x.dataset.i}:{n:+x.dataset.n});if(seqKey(nq)!==before)q=nq}
+  const y0=li.getBoundingClientRect().top;document.body.classList.remove('lndrag','secdrag');
+  if(!q){render();mark();return}
+  const key=sec?{n:+li.dataset.n}:{i:+li.dataset.i};const r=await commitOrder(q);
+  if(!r){render();mark();return}
+  landAt(sec?liNt(key.n):liLn(r.map[key.i]),sec?null:y0);if(sec){const t=liNt(key.n);if(t)t.scrollIntoView({block:'start'});scrollBy(0,-tgsBottom()-8)}}
+$('#list').addEventListener('pointerdown',e=>{const h=e.target.closest('button[data-grip]');if(!h||!S.addMode||lnDrag||ordBusy)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();lnDragStart(h,e)});
+addEventListener('pointermove',e=>{if(lnDrag&&e.pointerId===lnDrag.id){e.preventDefault();lnDrag.y=e.clientY;lnDragTo(e.clientY)}},{passive:false});
+addEventListener('pointerup',lnDragEnd);addEventListener('pointercancel',lnDragEnd);
+$('#list').addEventListener('touchmove',e=>{if(lnDrag)e.preventDefault()},{passive:false});
 async function delLine(i){
   const set=S.set;if(!set||!canModify(set))return;if(S.items.length<2){note('멘트가 하나는 있어야 해요.');return}
   if(!confirm(`${i+1}번 멘트를 지울까요?\n‘${S.items[i].t.slice(0,40)}’`))return;
@@ -1641,9 +1707,9 @@ function render(){
   renderSpkBar();
   const sp=speakers();
   const ed=S.addMode,slotFor=(type,v)=>S.al&&S.al.type===type&&S.al[type==='add'?'at':type==='ln'?'i':'n']===v?'<li class="alslot"></li>':'';
-  const ntOps=k=>`<span class="ntops"><button data-ntop="edit" data-n="${k}" aria-label="이 ${S.notes[k].h?'소제목':'메모'} 고치기" title="고치기"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${PEN}</svg></button><button class="rm" data-ntop="del" data-n="${k}" aria-label="이 ${S.notes[k].h?'소제목':'메모'} 지우기" title="지우기"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${BIN}</svg></button></span>`;
+  const ntOps=k=>`<span class="ntops">${S.notes[k].h?`<button class="grip" data-grip="sec" data-n="${k}" aria-label="이 목차를 통째로 끌어서 옮기기" title="끌어서 목차 통째로 옮기기">${GRIP2}</button><button data-ntop="secup" data-n="${k}" aria-label="이 목차를 통째로 위로" title="목차 통째로 위로">${UPI}</button><button data-ntop="secdown" data-n="${k}" aria-label="이 목차를 통째로 아래로" title="목차 통째로 아래로">${DNI}</button>`:''}<button data-ntop="edit" data-n="${k}" aria-label="이 ${S.notes[k].h?'소제목':'메모'} 고치기" title="고치기"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${PEN}</svg></button><button class="rm" data-ntop="del" data-n="${k}" aria-label="이 ${S.notes[k].h?'소제목':'메모'} 지우기" title="지우기"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${BIN}</svg></button></span>`;
   const notesAt=k=>S.notes.filter(n=>n.at===k).map(n=>{const nk=S.notes.indexOf(n),tx=ed?`<span>${esc(n.t)}</span>${ntOps(nk)}`:esc(n.t);
-    return (n.h?`<li class="nt nth${S.filter?' off':''}${ed?' edt':''}" role="heading" aria-level="3" data-tk="${nk}">${tx}</li>`:`<li class="nt${S.filter?' off':''}${ed?' edt':''}">${tx}</li>`)+slotFor('nt',nk)}).join('');
+    return (n.h?`<li class="nt nth${S.filter?' off':''}${ed?' edt':''}" role="heading" aria-level="3" data-tk="${nk}" data-n="${nk}">${tx}</li>`:`<li class="nt${S.filter?' off':''}${ed?' edt':''}" data-n="${nk}">${tx}</li>`)+slotFor('nt',nk)}).join('');
   if($('#addLn').parentNode!==$('#addLnHome'))$('#addLnHome').appendChild($('#addLn'));
   const gap=k=>!S.addMode?'':S.al&&S.al.type==='add'&&S.al.at===k?'<li class="alslot"></li>':`<li class="gap${k>=0&&!visible(k)?' off':''}"><button data-gap="${k}" aria-label="${k<0?'맨 앞에':k+1+'번 멘트 다음에'} 멘트 추가"><span aria-hidden="true">+</span></button></li>`;
   list.innerHTML=S.items.map((it,i)=>{const g=S.segs[i]||{s:0,e:0},who=S.spk[i];
@@ -1657,7 +1723,7 @@ function render(){
 ${S.tts?'':`<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>`}${!B.remote?'':srcCtl(i)}
 <div class="spe">${chips}</div>
 <div class="pre"><input data-act="pr" data-i="${i}" value="${esc(prOf(i))}" aria-label="${i+1}번 멘트 한글 발음"></div>
-${ed?`<div class="lnops"><button data-lnop="up" data-i="${i}" aria-label="${i+1}번 멘트를 위로" title="위로"${i===0?' disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 5l-7 7 1.4 1.4L11 8.8V19h2V8.8l4.6 4.6L19 12z"/></svg></button><button data-lnop="down" data-i="${i}" aria-label="${i+1}번 멘트를 아래로" title="아래로"${i===S.items.length-1?' disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 19l7-7-1.4-1.4-4.6 4.6V5h-2v10.2l-4.6-4.6L5 12z"/></svg></button><button data-lnop="edit" data-i="${i}" aria-label="${i+1}번 멘트 고치기" title="고치기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${PEN}</svg></button><button class="rm" data-lnop="del" data-i="${i}" aria-label="${i+1}번 멘트 지우기" title="지우기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${BIN}</svg></button></div>`:''}
+${ed?`<div class="lnops"><button class="grip" data-grip="ln" data-i="${i}" aria-label="${i+1}번 멘트를 끌어서 옮기기" title="끌어서 옮기기">${GRIP2}</button><button data-lnop="up" data-i="${i}" aria-label="${i+1}번 멘트를 위로" title="위로"${i===0?' disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 5l-7 7 1.4 1.4L11 8.8V19h2V8.8l4.6 4.6L19 12z"/></svg></button><button data-lnop="down" data-i="${i}" aria-label="${i+1}번 멘트를 아래로" title="아래로"${i===S.items.length-1?' disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 19l7-7-1.4-1.4-4.6 4.6V5h-2v10.2l-4.6-4.6L5 12z"/></svg></button><button data-lnop="edit" data-i="${i}" aria-label="${i+1}번 멘트 고치기" title="고치기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${PEN}</svg></button><button class="rm" data-lnop="del" data-i="${i}" aria-label="${i+1}번 멘트 지우기" title="지우기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${BIN}</svg></button></div>`:''}
 </li>`+slotFor('ln',i)+gap(i)}).join('')+notesAt(S.items.length);
   const slot=list.querySelector('li.alslot');if(slot)slot.appendChild($('#addLn'));
   const inp=list.querySelector('input[data-act="spin"]');if(inp)inp.focus();
@@ -1891,8 +1957,8 @@ list.addEventListener('keydown',e=>{if(e.target.dataset.act==='pr'&&e.key==='Ent
 list.addEventListener('keydown',e=>{if(e.target.dataset.act==='spin'){if(e.key==='Enter'){e.preventDefault();addSpeaker(+e.target.closest('.ln').dataset.i)}else if(e.key==='Escape'){S.newSpk=-1;render();mark()}}});
 list.addEventListener('click',ev=>{
   const gb=ev.target.closest('button[data-gap]');if(gb){alOpen({type:'add',at:+gb.dataset.gap});return}
-  const lo=ev.target.closest('button[data-lnop]');if(lo){const i=+lo.dataset.i;if(lo.dataset.lnop==='edit')alOpen({type:'ln',i});else if(lo.dataset.lnop==='up'||lo.dataset.lnop==='down')moveLine(i,lo.dataset.lnop==='up'?-1:1);else delLine(i);return}
-  const no=ev.target.closest('button[data-ntop]');if(no){const n=+no.dataset.n;if(no.dataset.ntop==='edit')alOpen({type:'nt',n});else delNote(n);return}
+  if(ev.target.closest('button[data-grip]'))return;const lo=ev.target.closest('button[data-lnop]');if(lo){const i=+lo.dataset.i;if(lo.dataset.lnop==='edit')alOpen({type:'ln',i});else if(lo.dataset.lnop==='up'||lo.dataset.lnop==='down')moveLine(i,lo.dataset.lnop==='up'?-1:1);else delLine(i);return}
+  const no=ev.target.closest('button[data-ntop]');if(no){const n=+no.dataset.n;if(no.dataset.ntop==='edit')alOpen({type:'nt',n});else if(no.dataset.ntop==='secup'||no.dataset.ntop==='secdown')moveSection(n,no.dataset.ntop==='secup'?-1:1);else delNote(n);return}
   if(ev.target.closest('li.alslot'))return;
   const li=ev.target.closest('.ln');if(!li)return;const i=+li.dataset.i,b=ev.target.closest('button,input'),act=b&&b.dataset.act;
   if(act==='spin'||act==='pr')return;
@@ -2269,10 +2335,10 @@ function swBack(){const t=swTarget();if(!t)return false;
   swDirty.clear();if(t.f)t.f();else $(t.b).click();return true}
 {let sw=null;const ind=$('#swBack');
   const skip=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){
-    if(n.matches('input,textarea,select,[contenteditable],canvas,.alslot,#addLn,.seged'))return true;
+    if(n.matches('input,textarea,select,[contenteditable],canvas,.alslot,#addLn,.seged,[data-grip]'))return true;
     if(n.scrollWidth>n.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowX))return true}return false};
   const reset=()=>{sw=null;ind.style.opacity='0';ind.style.transform='translate(-60px,-50%)'};
-  addEventListener('touchstart',e=>{sw=null;if(e.touches.length!==1||drag||hold||!swTarget()||skip(e.target))return;
+  addEventListener('touchstart',e=>{sw=null;if(e.touches.length!==1||drag||hold||lnDrag||!swTarget()||skip(e.target))return;
     const p=e.touches[0];sw={x:p.clientX,y:p.clientY,t:Date.now(),on:false}},{passive:true});
   addEventListener('touchmove',e=>{if(!sw)return;const p=e.touches[0],dx=p.clientX-sw.x,dy=Math.abs(p.clientY-sw.y);
     if(!sw.on){if(dy>14&&dy>dx){sw=null;return}if(dx>14&&dx>dy*1.5)sw.on=true;else return}
