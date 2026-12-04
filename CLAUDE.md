@@ -162,7 +162,7 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   that slice of the analysis). Notes-only edits keep `segs` untouched. A new recording still re-splits everything.
 - Deleting lives in the settings forms: 세트 설정 has 이 대본 삭제 (moves to trash, asks once) and 폴더 설정 has 이 폴더 삭제
   (`delete_folder`, owner only). The practice view has no delete button.
-- AI voice (ElevenLabs): `tts_ai(p_token, p_text, p_voice, p_lang)` (signed in; 300 chars per call, 300 calls / 4000 chars a day
+- AI voice (ElevenLabs): `tts_ai(p_token, p_text, p_voice, p_lang)` (signed in; 300 chars per call, 1000 calls / 15000 chars a day
   per account, `tts_uses`) calls `/v1/text-to-speech/<voice>/with-timestamps` through the `http` extension and returns
   `audio_base64` (JSON, so no binary through pgsql-http). `p_voice` is an index into `settings.eleven_voices` (set to Velora
   `TrU3igk19A4aIUi2GAA2` / Hanif `z74Ral4W13U7aC4c0rKy` by a migration; empty = BonaErwin `GmkWJneRwj7Dm7KM5NPf`; library voices; when the plan refuses it, retries with premade Sarah/Roger by index and
