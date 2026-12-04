@@ -308,8 +308,12 @@ const fbUris = (await db.query("select uri from extensions.http_log where uri li
 await db.exec("set role anon; reset role; update settings set eleven_key = 'el-test-key' where id = 1; set role anon");
 check(fb.ok && fb.fallback === true && fb.why === 'paid_plan_required' && fbUris[0].includes('/CwhRBWXzGAHq8TQ4Fs17/') && fbUris[1].includes('/z74Ral4W13U7aC4c0rKy/'), 'a voice the plan cannot use falls back to a base voice');
 check(typeof (await q('select eleven_key from settings')) === 'string' && typeof (await q('select * from tts_uses')) === 'string', 'key and usage log not readable directly');
-for (let i = 0; i < 50; i++) await ai(bu.token, 'b'.repeat(300));
-check((await ai(bu.token, 'c'.repeat(300))).error === 'too_many' && (await ai(ja.token, 'c')).ok, 'daily limit per person (15000 characters)');
+for (let i = 0; i < 16; i++) await ai(bu.token, 'b'.repeat(300));
+check((await ai(bu.token, 'c'.repeat(300))).error === 'too_many' && (await ai(ja.token, 'c')).ok, 'daily limit per person (5000 characters)');
+await db.exec("reset role; insert into tts_uses (account_id, chars) select account_id, 5000 from tts_uses group by account_id order by sum(chars) desc limit 1; set role anon");
+const allR = await ai(ja.token, 'c'.repeat(300));
+check(allR.error === 'too_many_all', 'daily limit for everyone together (10000 characters)');
+await db.exec("reset role; delete from tts_uses where chars = 5000; set role anon");
 await db.exec("reset role; update settings set eleven_key = 'boom-key' where id = 1; set role anon");
 const boom = await ai(ja.token, 'Halo');
 check(boom.error === 'ai_error' && boom.detail.includes('Timeout was reached') && !boom.detail.includes('boom-key'), 'a failed request says why, without the key');

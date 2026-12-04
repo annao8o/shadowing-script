@@ -1847,7 +1847,7 @@ function resume(){
 // that line's own clip with ai:1. Fills lines that have no sound of their own yet (machine voice), or the given lines.
 let aiBusy=false,aiNow=-1;
 const AI_ERR={not_configured:'AI 음성이 아직 준비되지 않았어요. 사이트 주인이 ElevenLabs 키를 넣어야 해요.',ai_quota:'ElevenLabs 크레딧을 다 썼어요. 다음 달에 다시 채워지거나 요금제를 올리면 쓸 수 있어요.',
-  too_many:'오늘 만들 수 있는 AI 음성을 다 썼어요. 내일 다시 해 주세요.',bad_key:'ElevenLabs 키가 맞지 않아요. 사이트 주인에게 알려 주세요.',ai_busy:'ElevenLabs가 지금 바빠요. 잠시 뒤 다시 해 주세요.',
+  too_many:'오늘 만들 수 있는 AI 음성을 다 썼어요. 내일 다시 해 주세요.',too_many_all:'오늘은 모두가 함께 쓰는 AI 음성을 다 썼어요. 내일 다시 해 주세요.',bad_key:'ElevenLabs 키가 맞지 않아요. 사이트 주인에게 알려 주세요.',ai_busy:'ElevenLabs가 지금 바빠요. 잠시 뒤 다시 해 주세요.',
   auth:'로그인이 만료됐어요. 다시 로그인해 주세요.',bad_text:'300자가 넘는 멘트는 AI 음성으로 만들 수 없어요. 멘트를 나눠 주세요.'};
 const aiText=t=>String(t||'').replace(/[\[(（][^\])）]*[\])）]/g,' ').replace(/\s+/g,' ').trim();
 async function aiSay(text,voice,lang){
