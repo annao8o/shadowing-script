@@ -183,6 +183,10 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   (other lines keep their sound) and pins `mode` for `auto` sets. Sound: AI (`aiFill`), machine voice, an uploaded file
   (`attachClip`) or, when editing, keep (an AI line whose text changed is redone). Notes map to raw lines by order (`rawNote`).
   Don't call a class `del` (that's the page-bottom button row style).
+  ↑/↓ on a line (`data-lnop="up"|"down"`, `moveLine`) swaps it with its neighbour: both are exploded to their own raw line and the
+  two raw lines swap (notes stay put), and `segs`/`spk`/`pr` swap with them, so a line keeps its piece of the recording or clip.
+  Because lines can be out of time order, `playEnd` and the 구간 수정 shared boundaries use `tNb(i,±1)` (the neighbouring segment in
+  the recording's time, skipping `tts`/`clip` lines), never `segs[i±1]`.
 - Toggles in the practice view (`tog(...)` buttons such as 구간 수정 / 화자 지정 / 발음 표시, and ✎ 대본 편집) run through `keepView`: the
   playing line if on screen, else the line nearest the middle, stays at the same height on screen after the re-layout. Nothing
   moves while the list hasn't been scrolled under the sticky toggle row yet.

@@ -86,6 +86,8 @@ select{min-height:44px;border-radius:999px;border:1px solid var(--line);backgrou
 .lnops{grid-column:2/4;display:flex;justify-content:flex-end;gap:2px;margin:-12px -6px -8px 0}
 .lnops button,.ntops button{width:40px;height:40px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;color:var(--mute);cursor:pointer;padding:0}
 .lnops button:hover,.ntops button:hover,.lnops button:focus-visible,.ntops button:focus-visible{background:var(--line);color:var(--ink)}
+.lnops button:disabled{opacity:.3;cursor:default;background:transparent}
+.lines li.ln.moved{animation:lnMoved .7s ease-out}@keyframes lnMoved{from{box-shadow:0 0 0 3px var(--red)}to{box-shadow:0 0 0 3px transparent}}
 .lnops button.rm:hover,.ntops button.rm:hover{color:var(--red)}
 .nt.edt{display:flex;align-items:center;gap:6px}.nt.edt>span:first-child{flex:1;min-width:0}.ntops{display:inline-flex;flex:none;margin:-8px -4px -8px 0}.nt.nth.edt{align-items:flex-end}
 .alkind{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.alkind button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:13.5px;cursor:pointer}
@@ -514,7 +516,7 @@ body.dragout #fBack.drop{border:2px solid var(--red);background:var(--rose);colo
       <div id="vcRows"></div>
       <div class="row hidden" id="vcRedoW"><button class="btn" id="vcRedo"></button></div>
       <div class="row"><button class="btn" id="vcClose">닫기</button></div></div>
-    <p class="hint hidden" id="alHint">멘트 사이의 ＋로 멘트·소제목·메모를 넣고, 카드의 ✎로 고치고 🗑로 지워요.</p>
+    <p class="hint hidden" id="alHint">멘트 사이의 ＋로 멘트·소제목·메모를 넣고, 카드의 ↑↓로 순서를 바꾸고, ✎로 고치고 🗑로 지워요. 순서를 바꿔도 멘트의 소리는 그대로 따라가요.</p>
     <div id="addLnHome"><div class="addln hidden" id="addLn" role="group" aria-labelledby="alH">
       <h3 id="alH">멘트 추가</h3>
       <div class="alkind" id="alKindW" role="group" aria-label="넣을 종류"><button data-k="ln" aria-pressed="true">멘트</button><button data-k="h" aria-pressed="false">소제목 ##</button><button data-k="m" aria-pressed="false">메모 #</button></div>
@@ -1435,6 +1437,23 @@ $('#alGo').onclick=async()=>{
   if(vo==='ai'||(vo==='keep'&&wasAi&&textChanged))aiFill(set,[p],vo==='ai'&&$('#alVc').value!==''?+$('#alVc').value:null);
   else if(vo==='file')attachClip(p,f);
   else note(al.type==='add'?`${p+1}번에 멘트를 추가했어요.${vo==='tts'?' 기계 음성으로 읽어요.':''}`:`${p+1}번 멘트를 고쳤어요.`)};
+// Swap line i with its neighbour (d = -1 up, +1 down). Its sound (segment, own clip), speakers and pronunciation go with it;
+// notes stay where they are.
+let mvLnBusy=false;
+async function moveLine(i,d){const set=S.set,j=i+d;if(!set||!canModify(set)||mvLnBusy||j<0||j>=S.items.length)return;
+  const liOf=k=>$('#list').querySelector(`li.ln[data-i="${k}"]`),y0=liOf(i)?liOf(i).getBoundingClientRect().top:null;
+  mvLnBusy=true;
+  try{const c=scriptCtx(set),lo=Math.min(i,j),hi=Math.max(i,j);
+    if(explode(c,hi)<0||explode(c,lo)<0){note('이 멘트를 찾지 못했어요. 새로고침해 주세요.');return}
+    const La=rawItem(c,lo).L,Lb=rawItem(c,hi).L;if(La<0||Lb<0||La===Lb){note('이 멘트를 옮기지 못했어요.');return}
+    [c.lines[La],c.lines[Lb]]=[c.lines[Lb],c.lines[La]];
+    const segs=S.segs.map(segCopy),spk=S.spk.map(a=>a.slice()),pr=S.pr.slice(),sw=a=>{[a[i],a[j]]=[a[j],a[i]]};sw(segs);sw(spk);sw(pr);
+    const cur=S.cur;S.al=null;show('#addLn',false);
+    const ok=await commitScript(set,c,segs,spk,pr);if(!ok){note('옮기지 못했어요. 다시 시도해 주세요.');return}
+    S.cur=cur===i?j:cur===j?i:cur;render();mark();
+    const li=liOf(j);if(li){if(y0!=null)scrollBy(0,li.getBoundingClientRect().top-y0);li.classList.add('moved');setTimeout(()=>li.classList.remove('moved'),700);
+      const b=li.querySelector(`button[data-lnop="${d<0?'up':'down'}"]`);if(b&&!b.disabled)b.focus({preventScroll:true})}
+  }finally{mvLnBusy=false}}
 async function delLine(i){
   const set=S.set;if(!set||!canModify(set))return;if(S.items.length<2){note('멘트가 하나는 있어야 해요.');return}
   if(!confirm(`${i+1}번 멘트를 지울까요?\n‘${S.items[i].t.slice(0,40)}’`))return;
@@ -1637,7 +1656,7 @@ function render(){
 ${S.tts?'':`<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>`}${!B.remote?'':srcCtl(i)}
 <div class="spe">${chips}</div>
 <div class="pre"><input data-act="pr" data-i="${i}" value="${esc(prOf(i))}" aria-label="${i+1}번 멘트 한글 발음"></div>
-${ed?`<div class="lnops"><button data-lnop="edit" data-i="${i}" aria-label="${i+1}번 멘트 고치기" title="고치기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${PEN}</svg></button><button class="rm" data-lnop="del" data-i="${i}" aria-label="${i+1}번 멘트 지우기" title="지우기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${BIN}</svg></button></div>`:''}
+${ed?`<div class="lnops"><button data-lnop="up" data-i="${i}" aria-label="${i+1}번 멘트를 위로" title="위로"${i===0?' disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 5l-7 7 1.4 1.4L11 8.8V19h2V8.8l4.6 4.6L19 12z"/></svg></button><button data-lnop="down" data-i="${i}" aria-label="${i+1}번 멘트를 아래로" title="아래로"${i===S.items.length-1?' disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 19l7-7-1.4-1.4-4.6 4.6V5h-2v10.2l-4.6-4.6L5 12z"/></svg></button><button data-lnop="edit" data-i="${i}" aria-label="${i+1}번 멘트 고치기" title="고치기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${PEN}</svg></button><button class="rm" data-lnop="del" data-i="${i}" aria-label="${i+1}번 멘트 지우기" title="지우기"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">${BIN}</svg></button></div>`:''}
 </li>`+slotFor('ln',i)+gap(i)}).join('')+notesAt(S.items.length);
   const slot=list.querySelector('li.alslot');if(slot)slot.appendChild($('#addLn'));
   const inp=list.querySelector('input[data-act="spin"]');if(inp)inp.focus();
@@ -1696,13 +1715,18 @@ function speak(){
 let lvl=null;
 function levels(){if(lvl&&lvl.pk===S.pk)return lvl;const a=Array.from(S.pk).sort((x,y)=>x-y),q=p=>a[Math.min(a.length-1,Math.floor(a.length*p))];
   const lo=q(.1),hi=q(.95);lvl={pk:S.pk,thr:Math.max(lo*2.5,lo+0.06*(hi-lo))};return lvl}
+// Neighbours in the recording's time, not in list order (lines can be reordered; their pieces of the recording stay put).
+const onRec=g=>g&&!g.tts&&!g.clip&&g.e>g.s;
+function tNb(i,dir){const g=S.segs[i];if(!onRec(g))return null;let best=null;
+  for(let k=0;k<S.segs.length;k++){const x=S.segs[k];if(k===i||!onRec(x))continue;
+    if(dir>0?x.s>=g.s&&(!best||x.s<best.s):x.s<g.s&&(!best||x.s>best.s))best=x}return best}
 function playEnd(i){
   const g=S.segs[i],pk=S.pk,h=S.hop;if(!g||!pk||!h)return g&&g.e;
   if(g.m)return g.e; // an end set by hand in 구간 수정 is played as is
   const thr=levels().thr,n=pk.length;
   const loud=f=>{let m=0;for(let k=f-1;k<=f+1;k++)if(k>=0&&k<n&&pk[k]>m)m=pk[k];return m};
   const minF=Math.floor(g.s/h)+Math.round(0.3/h);let fe=Math.min(n-1,Math.floor(g.e/h));
-  const next=S.segs[i+1];
+  const next=tNb(i,1);
   if(next&&next.s<g.e+0.3&&loud(fe)>thr){
     let best=fe,bv=loud(fe);
     for(let f=fe-1;f>=Math.max(minF,fe-Math.round(0.5/h));f--){const v=loud(f);if(v<bv){bv=v;best=f}if(v<=thr)break}
@@ -1866,7 +1890,7 @@ list.addEventListener('keydown',e=>{if(e.target.dataset.act==='pr'&&e.key==='Ent
 list.addEventListener('keydown',e=>{if(e.target.dataset.act==='spin'){if(e.key==='Enter'){e.preventDefault();addSpeaker(+e.target.closest('.ln').dataset.i)}else if(e.key==='Escape'){S.newSpk=-1;render();mark()}}});
 list.addEventListener('click',ev=>{
   const gb=ev.target.closest('button[data-gap]');if(gb){alOpen({type:'add',at:+gb.dataset.gap});return}
-  const lo=ev.target.closest('button[data-lnop]');if(lo){const i=+lo.dataset.i;if(lo.dataset.lnop==='edit')alOpen({type:'ln',i});else delLine(i);return}
+  const lo=ev.target.closest('button[data-lnop]');if(lo){const i=+lo.dataset.i;if(lo.dataset.lnop==='edit')alOpen({type:'ln',i});else if(lo.dataset.lnop==='up'||lo.dataset.lnop==='down')moveLine(i,lo.dataset.lnop==='up'?-1:1);else delLine(i);return}
   const no=ev.target.closest('button[data-ntop]');if(no){const n=+no.dataset.n;if(no.dataset.ntop==='edit')alOpen({type:'nt',n});else delNote(n);return}
   if(ev.target.closest('li.alslot'))return;
   const li=ev.target.closest('.ln');if(!li)return;const i=+li.dataset.i,b=ev.target.closest('button,input'),act=b&&b.dataset.act;
@@ -1884,7 +1908,7 @@ list.addEventListener('click',ev=>{
   if(act==='cfile'){S.clipFileFor=i;$('#clipIn').click();return}
   if(act&&act!=='play'){
     if(!S.pk)return;
-    const st=+$('#step').value,g=S.segs[i],prev=S.segs[i-1],nx=S.segs[i+1];
+    const st=+$('#step').value,g=S.segs[i],prev=tNb(i,-1),nx=tNb(i,1);
     if(act==='s-')g.s=Math.max(prev?prev.s+0.2:0,g.s-st);
     if(act==='s+')g.s=Math.min(g.e-0.2,g.s+st);
     if(act==='e-')g.e=Math.max(g.s+0.2,g.e-st);
