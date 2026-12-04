@@ -137,6 +137,9 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   directly (no handle): touch needs a ~0.4s still hold (moving earlier scrolls as usual), a mouse drags after 6px,
   Alt+↑/↓ on a focused card moves one step; the click right after a drag is swallowed (`eatClick`). A drag stays within its group (pinned / own) and the shown order is merged into the full order
   (`mergeOrder`, the list may be filtered by language). `renderLib` skips while a drag is on.
+  While dragging one of my own set cards, `#mvBar` shows on top with my folders in this space (and 폴더 밖으로 inside a folder;
+  `mvTargets`); dropping on one calls `moveToFolder` (`update_set` folder_id, then `set_kind` so the set keeps or takes the
+  folder's tab). The 세트 설정 폴더 select still does the same.
 - Admin pins: `list_pins` (anyone reads) / `save_pins` (admin key, signed in) keep per list the keys shown on top for
   everyone, in the admin's order. `arrange()` = pinned first, then `ordered()`. The two groups
   (`data-g="p"`/`"o"`) move separately; only an admin sees the pin button (next to the gear) and can move pinned rows.
