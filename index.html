@@ -307,6 +307,15 @@ body.pred .pre{display:block}
 .pr{font-size:17px;font-weight:700}
 .ask-pr{font-size:17px;font-weight:700}
 @media(max-width:600px){.pr,.ask-pr{font-size:16.5px}}
+/* 멘트: 발음(크고 굵게) → 한국어 뜻 → 원문(회색 작은 글씨). 발음을 숨기거나 발음이 없으면 원문이 맨 위에 원래 크기로 */
+.ln .tt{display:flex;flex-direction:column}
+.ln .tt .pr{font-size:20px;line-height:1.4;margin-top:0}
+.ln .tt .ko{font-size:15px;color:var(--ink);margin-top:3px}
+.ln .tt .tx{font-size:14.5px;line-height:1.4;font-weight:400;color:var(--mute);margin-top:3px}
+body.hpr .ln .tt .tx,.ln .tt.nopr .tx{order:-1;font-size:18px;line-height:1.45;font-weight:500;color:var(--ink);margin-top:0}
+body.hpr .ln .tt .ko,.ln .tt.nopr .ko{color:var(--mute)}
+.ln .tt.nopr .pr{display:none}
+@media(max-width:600px){.ln .tt .pr{font-size:19px}body.hpr .ln .tt .tx,.ln .tt.nopr .tx{font-size:17px}}
 .nt.nth{border-left:0;padding:14px 2px 0;color:var(--ink);font-size:17px;font-weight:800;letter-spacing:-.005em}
 .nt.nth:first-child{padding-top:2px}
 #talk .askbox{margin-top:14px}
@@ -1718,7 +1727,7 @@ function render(){
       (S.newSpk===i?`<input data-act="spin" placeholder="화자 이름" maxlength="24" aria-label="새 화자 이름"><button data-act="spok">추가</button>`:`<button data-act="spnew">+ 새 화자</button>`);
     return notesAt(i)+(i===0?gap(-1):'')+`<li class="ln${i===S.cur?' on':''}${visible(i)?'':' off'}" data-i="${i}">
 <span class="no">${i+1}</span>
-<div>${who.map(n=>`<span class="pill" style="${colorOf(n)}">${esc(n)}</span>`).join('')}<div class="tx">${esc(it.t)}</div><div class="pr">${esc(prOf(i))}</div>${it.ko?`<div class="ko">${esc(it.ko)}</div>`:''}${S.tts?'':`<div class="tm">${tmText(i)}</div>`}</div>
+<div>${who.map(n=>`<span class="pill" style="${colorOf(n)}">${esc(n)}</span>`).join('')}<div class="tt${prOf(i)?'':' nopr'}"><div class="pr">${esc(prOf(i))}</div>${it.ko?`<div class="ko">${esc(it.ko)}</div>`:''}<div class="tx">${esc(it.t)}</div></div>${S.tts?'':`<div class="tm">${tmText(i)}</div>`}</div>
 <button class="pl" data-act="play" aria-label="${i+1}번 멘트 듣기"><svg viewBox="0 0 24 24" fill="currentColor">${S.playing&&i===S.cur?PAUSE:PLAY}</svg></button>
 ${S.tts?'':`<div class="ed"><span>시작 <button data-act="s-">−</button><button data-act="s+">+</button></span><span>끝 <button data-act="e-">−</button><button data-act="e+">+</button></span></div>`}${!B.remote?'':srcCtl(i)}
 <div class="spe">${chips}</div>
@@ -1952,7 +1961,7 @@ cv.addEventListener('click',ev=>{if(!S.pk||!S.segs.length)return;const r=cv.getB
 
 /* ---------- events ---------- */
 function addSpeaker(i){const inp=list.querySelector('input[data-act="spin"]');const v=(inp&&inp.value||'').trim().slice(0,24);S.newSpk=-1;if(v){if(!S.spk[i].includes(v))S.spk[i]=[...S.spk[i],v];saveSpk()}render();mark();draw()}
-list.addEventListener('change',e=>{const t=e.target;if(t.dataset.act!=='pr')return;const i=+t.dataset.i,v=t.value.trim();S.pr[i]=v===autoPr(i)?'':v;const d=lineEl(i)&&lineEl(i).querySelector('.pr');if(d)d.textContent=prOf(i);if(!v)t.value=autoPr(i);savePr()});
+list.addEventListener('change',e=>{const t=e.target;if(t.dataset.act!=='pr')return;const i=+t.dataset.i,v=t.value.trim();S.pr[i]=v===autoPr(i)?'':v;const d=lineEl(i)&&lineEl(i).querySelector('.pr');if(d){d.textContent=prOf(i);d.parentNode.classList.toggle('nopr',!prOf(i))}if(!v)t.value=autoPr(i);savePr()});
 list.addEventListener('keydown',e=>{if(e.target.dataset.act==='pr'&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 list.addEventListener('keydown',e=>{if(e.target.dataset.act==='spin'){if(e.key==='Enter'){e.preventDefault();addSpeaker(+e.target.closest('.ln').dataset.i)}else if(e.key==='Escape'){S.newSpk=-1;render();mark()}}});
 list.addEventListener('click',ev=>{

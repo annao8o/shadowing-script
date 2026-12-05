@@ -112,6 +112,8 @@ The `<script>` block at the end has these parts, in order (search for the `/* --
   recording, uploaded to the `audio` bucket like any recording, played with a separate Audio element; kept offline as
   `clip:<path>`). `segCopy` keeps these keys everywhere segs are copied. Lines inserted into a recorded script get
   `tts:1` by default. Chosen in 구간 수정 ("이 멘트 소리").
+- A line row shows, in `.tt`: pronunciation (`.pr`, big and bold) → Korean meaning (`.ko`) → the original text (`.tx`, small grey).
+  With 발음 표시 off (`body.hpr`) or no pronunciation (`.tt.nopr`) the original text moves back on top at full size.
 - Pause (`pausePlay`) keeps `S.paused` (line, rep count, audio position or the pending follow-along step); the play
   button resumes from there (`resume`). Tapping a line, prev/next or opening a set starts fresh.
 - Keep user-facing text in plain, friendly Korean (해요체), matching the existing copy.
